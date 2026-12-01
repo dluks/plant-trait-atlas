@@ -1,68 +1,123 @@
-<script lang="ts">
-  /**
-   * A 20-bin histogram on the transformed scale (equal-width bins).
-   * Draws filled bars for one series, step outlines for several, an optional
-   * 5th to 95th percentile band, and an optional dashed reference outline.
-   */
-  interface Series {
+<script lang="ts" module>
+  export interface Series {
     p: number[];
     color: string;
-    band?: { lo: number[]; hi: number[] };
+    dash?: string | null;
+    /** per-bin 5th and 95th percentiles across cells, drawn as a band when `band` is set */
+    lo?: number[];
+    hi?: number[];
+    band?: boolean;
   }
+</script>
+
+<script lang="ts">
+  /**
+   * A 20-bin histogram on the transformed scale (equal-width bins): a step
+   * line per series, an optional 5 to 95% band, the global distribution as a
+   * dashed gray line, the share of the community on y and trait units on x.
+   */
+  import { GLOBAL_COLOR } from '#lib/selection.ts';
+  import { fmtTick, niceTicks, traitTicks } from '#lib/ticks.ts';
+
   let {
     series,
     reference = null,
-    width = 120,
-    height = 44,
-    ticks = null,
+    edges,
+    width,
+    height,
+    mini = false,
+    axisLabel = '',
     label = ''
   }: {
     series: Series[];
     reference?: number[] | null;
-    width?: number;
-    height?: number;
-    ticks?: { at: number; text: string }[] | null;
+    edges: number[];
+    width: number;
+    height: number;
+    mini?: boolean;
+    axisLabel?: string;
     label?: string;
   } = $props();
 
-  const axis = $derived(ticks ? 18 : 0);
-  const plotH = $derived(height - axis);
-  const bw = $derived(width / 20);
-  const max = $derived(
-    Math.max(...series.flatMap((s) => (s.band ? s.band.hi : s.p)), ...(reference ?? []), 1e-9)
+  const m = $derived(mini ? { l: 30, r: 6, t: 6, b: 18 } : { l: 44, r: 10, t: 8, b: 42 });
+  const fs = $derived(mini ? 11 : 12);
+  const ref = $derived(reference?.length === 20 ? reference : null);
+  const ymax = $derived(
+    Math.max(
+      1e-6,
+      ...(ref ?? []),
+      ...series.flatMap((s) => (s.band && s.hi ? [...s.p, ...s.hi] : s.p))
+    )
   );
-  const y = (v: number) => plotH - (v / max) * (plotH - 2);
+  const yt = $derived(niceTicks(0, ymax, mini ? 3 : 4));
+  const ytop = $derived(Math.max(ymax * 1.06, yt[yt.length - 1]));
+  const x = (b: number) => m.l + (b / 20) * (width - m.l - m.r);
+  const y = (v: number) => height - m.b - (v / ytop) * (height - m.b - m.t);
+  const xt = $derived(traitTicks(edges, width - m.l - m.r, mini ? 3 : 5, mini ? 30 : 40));
 
-  function bars(p: number[]) {
-    return p.map((v, i) => `M${i * bw + 0.5} ${plotH}V${y(v)}H${(i + 1) * bw - 0.5}V${plotH}Z`).join('');
+  function step(p: number[]) {
+    let d = `M${x(0)},${y(p[0])}`;
+    for (let i = 0; i < 20; i++) {
+      if (i > 0) d += `L${x(i)},${y(p[i])}`;
+      d += `L${x(i + 1)},${y(p[i])}`;
+    }
+    return d;
   }
   function band(lo: number[], hi: number[]) {
-    return lo.map((v, i) => `M${i * bw} ${y(v)}V${y(hi[i])}H${(i + 1) * bw}V${y(v)}Z`).join('');
+    let d = `M${x(0)},${y(hi[0])}`;
+    for (let i = 0; i < 20; i++) {
+      if (i > 0) d += `L${x(i)},${y(hi[i])}`;
+      d += `L${x(i + 1)},${y(hi[i])}`;
+    }
+    for (let i = 19; i >= 0; i--) d += `L${x(i + 1)},${y(lo[i])}L${x(i)},${y(lo[i])}`;
+    return d + 'Z';
   }
-  function step(p: number[]) {
-    return `M0 ${plotH}` + p.map((v, i) => `V${y(v)}H${(i + 1) * bw}`).join('') + `V${plotH}`;
-  }
+  const pct = (v: number, last: boolean) => `${+(v * 100).toPrecision(3)}${last ? '%' : ''}`;
 </script>
 
-<svg viewBox="0 0 {width} {height}" width="100%" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
-  {#each series as s, i (i)}
-    {#if s.band}<path d={band(s.band.lo, s.band.hi)} fill="#b9d8ec" />{/if}
-  {/each}
-  {#if series.length === 1}
-    <path d={bars(series[0].p)} fill={series[0].color} />
-  {:else}
+{#if width > 0}
+  <svg
+    class="chart"
+    viewBox="0 0 {width} {height}"
+    {width}
+    {height}
+    role={label ? 'img' : undefined}
+    aria-label={label || undefined}
+    aria-hidden={label ? undefined : 'true'}
+  >
+    {#each yt as v, i (v)}
+      {#if v > 0}<line x1={m.l} x2={width - m.r} y1={y(v)} y2={y(v)} stroke="#edf0f2" />{/if}
+      <text x={m.l - 6} y={y(v) + 4} text-anchor="end" font-size={fs} fill="#5f6a74">{pct(v, i === yt.length - 1)}</text>
+    {/each}
     {#each series as s, i (i)}
-      <path d={step(s.p)} fill="none" stroke={s.color} stroke-width="1.6" />
+      {#if s.band && s.lo && s.hi}<path d={band(s.lo, s.hi)} fill={s.color} opacity="0.2" />{/if}
     {/each}
-  {/if}
-  {#if reference}
-    <path d={step(reference)} fill="none" stroke="#18181b" stroke-width="1.1" stroke-dasharray="4 3" />
-  {/if}
-  <line x1="0" y1={plotH} x2={width} y2={plotH} stroke="#a1a1aa" />
-  {#if ticks}
-    {#each ticks as t (t.at)}
-      <line x1={t.at * width} y1={plotH} x2={t.at * width} y2={plotH + 4} stroke="#71717a" />
-      <text x={t.at * width} y={height - 2} font-size="11" fill="#52525b" text-anchor={t.at <= 0 ? 'start' : t.at >= 1 ? 'end' : 'middle'}>{t.text}</text>
+    {#if ref}
+      <path d={step(ref)} fill="none" stroke={GLOBAL_COLOR} stroke-width="1.2" stroke-dasharray="2 2.5" />
+    {/if}
+    {#each series as s, i (i)}
+      <path
+        d={step(s.p)}
+        fill="none"
+        stroke={s.color}
+        stroke-width={mini ? 1.5 : 2}
+        stroke-linejoin="round"
+        stroke-dasharray={s.dash ?? undefined}
+      />
     {/each}
-  {/if}
-</svg>
+    <line x1={m.l} x2={width - m.r} y1={y(0)} y2={y(0)} stroke="#9aa4ad" />
+    {#each xt as t (t.value)}
+      <line x1={x(t.at * 20)} x2={x(t.at * 20)} y1={y(0)} y2={y(0) + 4} stroke="#9aa4ad" />
+      <text x={x(t.at * 20)} y={y(0) + (mini ? 15 : 17)} text-anchor="middle" font-size={fs} fill="#5f6a74">{fmtTick(t.value)}</text>
+    {/each}
+    {#if !mini}
+      <text x={(m.l + width - m.r) / 2} y={height - 6} text-anchor="middle" font-size="12" fill="#47525c">{axisLabel}</text>
+      <text transform="translate(12,{(m.t + height - m.b) / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#47525c">Share of community</text>
+    {/if}
+  </svg>
+{/if}
+
+<style>
+  .chart { display: block; overflow: visible; max-width: none; }
+  .chart text { font-family: 'IBM Plex Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+</style>

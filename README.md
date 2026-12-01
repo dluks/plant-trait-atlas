@@ -1,9 +1,9 @@
 # Plant trait atlas
 
 Website for the paper "Beyond the mean: a global atlas of plant trait
-distributions": the paper page at `/` and an interactive explorer of the global
-1 km trait distribution maps (20-bin histograms of 37 traits per cell) at
-`/explore/`. Research in preparation; the data are under embargo until
+distributions" and the published global trait maps (Lusk et al. 2026), with an
+interactive explorer of the trait distribution maps (20-bin histograms of 37
+traits per cell) at `/explore/`. Research in preparation; the data are under embargo until
 publication.
 
 - **Stack:** SvelteKit 3 (static adapter), Svelte 5, MapLibre GL JS.
@@ -45,11 +45,32 @@ HTTP. Region boundaries live in `static/regions/` (see its README).
 
 ## Layout
 
+Routes (all prerendered; links go through `resolve` from `$app/paths`, so the
+Pages base path applies):
+
+- `/`: the study page ("Beyond the mean"), with the AGU 2026 poster details and abstract.
+- `/studies/`: both studies; `/studies/trait-maps-2026/`: the published Paper 1 page.
+  Its illustration, `map.svg`, is drawn at build time from the biome boundaries.
+- `/data/`, `/about/`: data access and status; project, team and related work.
+- `/explore/`: the explorer. It keeps one light theme; the reading pages follow
+  the system color scheme and the theme toggle (`src/app.css` holds the tokens).
+
+Code:
+
+- `src/routes/+layout.svelte`: top navigation, theme toggle and footer.
 - `src/lib/data/grid.ts`: lon/lat to EPSG:6933 and the cell index, tested
   against PROJ.
 - `src/lib/data/source.ts`: the `DataSource` interface (cell, region, bin edges,
   units, global reference). `atlas.ts` reads the web store; `mock.ts` is the
   synthetic preview.
-- `src/lib/selection.ts`: view state and its URL encoding (shareable links).
-- `src/routes/+page.svelte`: the paper page. `src/routes/explore/`: the explorer.
-- `src/lib/components/`: map, layer control, side panel, trait grid, histogram.
+- `src/lib/selection.ts`: view state and its URL encoding (shareable links),
+  and the series colors of a cell, ecoregion and biome.
+- `src/lib/app.svelte.ts`: the shared state (view, pins and their colors, data source).
+- `src/lib/regions.svelte.ts`: the biome and ecoregion boundaries: colors, and
+  which ecoregion and biome contain a clicked place.
+- `src/lib/load.ts`: histogram loading, and a selection expanded to the cell,
+  its ecoregion and its biome.
+- `src/lib/ticks.ts`: axis ticks in trait units.
+- `src/lib/components/`: `MapView` (MapLibre map, PMTiles layers, outlines and
+  markers), `LayersPanel`, `SelectionPanel`, `CompareDock`, `Histogram`,
+  `LineKey`, and `Schematic` (the study page figure).

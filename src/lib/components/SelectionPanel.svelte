@@ -1,0 +1,270 @@
+<script lang="ts">
+  import { tick } from 'svelte';
+  import { colorOf, dashOf, focusTrait, openTrait, pin, pinIndex, select, source, status, togglePin, ui, unitOf, view } from '#lib/app.svelte.ts';
+  import { BIOMES } from '#lib/data/biomes.ts';
+  import { summarise } from '#lib/data/histogram.ts';
+  import type { RegionResult } from '#lib/data/source.ts';
+  import { GROUPS, TRAITS } from '#lib/data/traits.ts';
+  import { fmt, isCell, load, title, type Loaded } from '#lib/load.ts';
+  import { GLOBAL_COLOR, MAX_PINS, ROLE_LABEL, selectionKey, type Role } from '#lib/selection.ts';
+  import Histogram, { type Series } from './Histogram.svelte';
+  import LineKey from './LineKey.svelte';
+
+  let { oncollapse }: { oncollapse?: () => void } = $props();
+
+  // Histograms of every row, by selection key (undefined while loading, null for no data).
+  const data: Record<string, Loaded | null | undefined> = $state({});
+  $effect(() => {
+    for (const r of ui.rows) {
+      const k = selectionKey(r.sel);
+      if (k in data) continue;
+      data[k] = undefined;
+      load(r.sel).then(
+        (d) => (data[k] = d),
+        () => (data[k] = null)
+      );
+    }
+  });
+  const dataOf = (r: { sel: Parameters<typeof selectionKey>[0] }) => data[selectionKey(r.sel)];
+
+  const full = $derived(view.pins.length >= MAX_PINS);
+  const focus = $derived(focusTrait());
+  const focusMeta = $derived(TRAITS.find((t) => t.id === focus) ?? TRAITS[0]);
+  // The row whose 5 to 95% band the large chart shows: the one under the pointer, else the widest region.
+  let hoverRole = $state<Role | null>(null);
+  const regionRoles = $derived(ui.rows.filter((r) => r.role !== 'cell').map((r) => r.role));
+  const bandRole = $derived(hoverRole && hoverRole !== 'cell' ? hoverRole : (regionRoles.at(-1) ?? null));
+
+  const order: Role[] = ['biome', 'ecoregion', 'cell'];
+  const drawOrder = $derived([...ui.rows].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role)));
+  function seriesFor(id: string, band: Role | null): Series[] {
+    return drawOrder.flatMap((r) => {
+      const t = dataOf(r)?.traits[id];
+      if (!t) return [];
+      const lo = 'p05' in t ? (t.p05 as number[]) : undefined;
+      const hi = 'p95' in t ? (t.p95 as number[]) : undefined;
+      return [{ p: t.p, lo, hi, color: colorOf(r.sel), dash: dashOf(r.sel), band: r.role === band }];
+    });
+  }
+
+  const cellData = $derived.by(() => {
+    const r = ui.rows.find((x) => x.role === 'cell');
+    const d = r && dataOf(r);
+    return d && isCell(d) ? d : null;
+  });
+  const aoaText = (share: number) => (share >= 100 ? 'Inside AOA' : share <= 0 ? 'Outside AOA' : `${Math.round(share)}% inside AOA`);
+  const num = (v: number) => Math.round(v).toLocaleString('en-US');
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  function rowNote(d: Loaded | null | undefined): string | undefined {
+    if (!d) return undefined;
+    if (isCell(d)) return `Area of applicability: ${num(d.aoa.broad)}% inside for TRY traits, ${num(d.aoa.hydraulic)}% for hydraulic traits`;
+    if (source.preview) return undefined;
+    const r = d as RegionResult;
+    return `${num(r.nCells)} cells, ${num(r.areaKm2)} km². Outside the AOA and left out of the mean: ${pct(r.excludedShare.broad)} for TRY traits, ${pct(r.excludedShare.hydraulic)} for hydraulic traits.`;
+  }
+
+  let focusW = $state(0);
+  let gridW = $state(0);
+  const miniW = $derived(Math.max(110, Math.floor((gridW - 8) / 2) - 14));
+  const unitText = (id: string) => unitOf(id);
+  const traitLabel = (id: string) => {
+    const t = TRAITS.find((x) => x.id === id);
+    const u = unitOf(id);
+    return `${t?.name ?? id}${u ? ` (${u})` : ''}`;
+  };
+
+  let focusSec: HTMLElement | undefined = $state();
+  async function openMini(id: string) {
+    openTrait(id);
+    await tick();
+    focusSec?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function pinAll() {
+    for (const r of ui.rows) if (pinIndex(r.sel) < 0) pin(r.sel);
+  }
+</script>
+
+<div class="p-head">
+  <h2>Selection</h2>
+  {#if oncollapse}
+    <button class="x-btn-icon collapse" type="button" aria-label="Collapse selection panel" onclick={oncollapse}>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5l5 5-5 5" /></svg>
+    </button>
+  {/if}
+</div>
+
+{#if !view.selection}
+  <div class="p-sec">
+    <p class="empty">Click the map to pick a place.</p>
+    <label class="small-label" for="bJump">Or choose a biome</label>
+    <select class="x-select" id="bJump" value="" onchange={(e) => { const id = e.currentTarget.value; if (id) select({ kind: 'region', scheme: 'biome', id, name: BIOMES[Number(id) - 1] }); }}>
+      <option value="">Select a biome</option>
+      {#each BIOMES as name, i (name)}<option value={String(i + 1)}>{name}</option>{/each}
+    </select>
+  </div>
+{:else}
+  <div class="p-sec">
+    <ul class="sel-rows">
+      {#each ui.rows as r (r.role)}
+        {@const pinned = pinIndex(r.sel) >= 0}
+        {@const d = dataOf(r)}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <li
+          class="sel-row"
+          title={rowNote(d)}
+          onmouseenter={() => (hoverRole = r.role)}
+          onmouseleave={() => (hoverRole = null)}
+          onfocusin={() => (hoverRole = r.role)}
+          onfocusout={() => (hoverRole = null)}
+        >
+          <LineKey color={colorOf(r.sel)} dash={dashOf(r.sel)} />
+          <div class="who">
+            <div class="k">{ROLE_LABEL[r.role]}</div>
+            <div class="n">
+              <span class="nt">{title(r.sel)}</span>
+              {#if r.role === 'cell' && d && isCell(d)}<span class="badge" class:out={d.aoa.broad < 100}>{aoaText(d.aoa.broad)}</span>{/if}
+            </div>
+          </div>
+          <button
+            class="pin-btn"
+            type="button"
+            aria-pressed={pinned}
+            disabled={full && !pinned}
+            title={full && !pinned ? 'Compare holds four. Remove one to add another.' : undefined}
+            aria-label="{pinned ? 'Unpin' : 'Pin'} {ROLE_LABEL[r.role].toLowerCase()}"
+            onclick={() => togglePin(r.sel)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></svg>{pinned ? 'Pinned' : 'Pin'}
+          </button>
+        </li>
+      {/each}
+    </ul>
+    {#if full}<p class="full-note">Compare is full (4 of 4). Remove a pin to add another.</p>{/if}
+    <div class="actions">
+      {#if ui.rows.length > 1}
+        <button class="x-btn" type="button" disabled={full || ui.rows.every((r) => pinIndex(r.sel) >= 0)} onclick={pinAll}>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></svg>Pin all {ui.rows.length === 3 ? 'three' : 'two'}
+        </button>
+      {/if}
+      <button class="x-btn" type="button" onclick={() => select(null)}>Clear selection</button>
+    </div>
+  </div>
+
+  <div class="p-sec focus" bind:this={focusSec}>
+    <label class="sr-only" for="focusSel">Trait</label>
+    <select class="x-select" id="focusSel" value={focus} onchange={(e) => openTrait(e.currentTarget.value)}>
+      {#each GROUPS as g (g)}
+        <optgroup label={g}>
+          {#each TRAITS.filter((t) => t.group === g) as t (t.id)}<option value={t.id}>{traitLabel(t.id)}</option>{/each}
+        </optgroup>
+      {/each}
+    </select>
+    <div class="focus-chart" bind:clientWidth={focusW}>
+      {#if status.ready}
+        {@const s = seriesFor(focus, bandRole)}
+        {#if ui.rows.some((r) => dataOf(r) === undefined) && !s.length}
+          <p class="empty">Loading</p>
+        {:else if !s.length}
+          <p class="empty">{ui.rows.some((r) => dataOf(r)) ? 'No cell of this selection lies inside the area of applicability for this trait.' : 'No data at this place.'}</p>
+        {:else}
+          <Histogram
+            series={s}
+            reference={source.global(focus)}
+            edges={source.edges(focus)}
+            width={focusW}
+            height={Math.round(focusW * 0.62)}
+            axisLabel={traitLabel(focus)}
+            label="Histogram of {focusMeta.name} for the {ui.rows.map((r) => ROLE_LABEL[r.role].toLowerCase()).join(', ')}"
+          />
+        {/if}
+      {:else if status.failed}
+        <p class="empty">The data could not be loaded.</p>
+      {/if}
+    </div>
+    <div class="line-key">
+      {#each ui.rows as r (r.role)}<span><LineKey color={colorOf(r.sel)} dash={dashOf(r.sel)} />{ROLE_LABEL[r.role]}</span>{/each}
+      <span><LineKey color={GLOBAL_COLOR} dash="2 2.5" thin />Global</span>
+      {#if bandRole}
+        {@const br = ui.rows.find((r) => r.role === bandRole)}
+        {#if br}<span><LineKey color={colorOf(br.sel)} band />5–95% of cells ({ROLE_LABEL[bandRole].toLowerCase()})</span>{/if}
+      {/if}
+    </div>
+    {#if status.ready}
+      {@const stats = ui.rows.flatMap((r) => { const t = dataOf(r)?.traits[focus]; return t ? [{ r, s: summarise(t.p, source.edges(focus)) }] : []; })}
+      {#if stats.length}
+        {@const u = unitText(focus)}
+        <table class="stats">
+          <thead><tr><th scope="col"><span class="sr-only">Series</span></th><th scope="col" class="num">Mean{u ? ` (${u})` : ''}</th><th scope="col" class="num">5th to 95th percentile</th></tr></thead>
+          <tbody>
+            {#each stats as { r, s } (r.role)}
+              <tr><th scope="row">{ROLE_LABEL[r.role]}</th><td class="num">{fmt(s.mean)}</td><td class="num">{fmt(s.p05)} to {fmt(s.p95)}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+    {/if}
+  </div>
+
+  <div class="p-sec">
+    <h3 class="all">All {TRAITS.length} traits</h3>
+    {#if status.ready}
+      {#each GROUPS as g, gi (g)}
+        <div class="grp">
+          <h4>{g}</h4>
+          {#if TRAITS.find((t) => t.group === g)?.hydraulic && cellData && cellData.aoa.hydraulic < 100}
+            <p class="grp-note">This cell is {aoaText(cellData.aoa.hydraulic).toLowerCase()} for hydraulic traits.</p>
+          {/if}
+          <div class="minis" bind:clientWidth={null, (w) => { if (gi === 0 && w) gridW = w; }}>
+            {#each TRAITS.filter((t) => t.group === g) as t (t.id)}
+              <button class="mini" type="button" aria-pressed={t.id === focus} onclick={() => openMini(t.id)}>
+                <span class="mt">{t.name} <span class="mu">{unitText(t.id)}</span></span>
+                <Histogram series={seriesFor(t.id, null)} reference={source.global(t.id)} edges={source.edges(t.id)} width={miniW} height={Math.round(miniW * 0.6)} mini />
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/each}
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .empty { color: var(--x-text-2); margin: 0 0 12px; }
+  .small-label { display: block; font-size: 14px; color: var(--x-text-2); margin: 0 0 6px; }
+  .sel-rows { list-style: none; margin: 0; padding: 0; }
+  .sel-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px; margin: 0 -8px; border-radius: 6px; }
+  .sel-row:hover { background: var(--x-panel-2); }
+  .who { min-width: 0; }
+  .k { font-size: 12px; color: var(--x-text-3); line-height: 1.2; }
+  .n { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--x-text); font-weight: 500; line-height: 1.35; }
+  .nt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .badge { flex: none; font-size: 12px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: #e3f1ea; color: #1f5a3c; font-weight: 500; }
+  .badge.out { background: #eceef0; color: #4a535b; }
+  .pin-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--x-line-2); background: transparent; color: var(--x-text); cursor: pointer; font-size: 13px; font-weight: 500; }
+  .pin-btn:hover { background: var(--x-panel-2); }
+  .pin-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .pin-btn:disabled:hover { background: transparent; }
+  .pin-btn[aria-pressed='true'] { background: var(--x-accent); border-color: var(--x-accent); color: var(--x-accent-ink); }
+  .pin-btn svg { width: 14px; height: 14px; }
+  .full-note { font-size: 13px; color: #9a5200; margin: 8px 0 0; }
+  .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .focus { scroll-margin-top: 64px; }
+  .focus-chart { margin-top: 12px; min-height: 40px; }
+  .line-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--x-text-2); margin: 8px 0 0; }
+  .line-key span { display: inline-flex; align-items: center; gap: 6px; }
+  .stats { width: 100%; border-collapse: collapse; font-size: 12px; margin: 12px 0 0; }
+  .stats th, .stats td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--x-line); font-weight: 400; }
+  .stats thead th { color: var(--x-text-3); }
+  .stats tbody th { color: var(--x-text-2); }
+  .stats .num { text-align: right; padding-right: 0; padding-left: 8px; }
+  .all { margin: 0 !important; }
+  .grp { margin: 16px 0 0; }
+  .grp h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--x-text-2); }
+  .grp-note { margin: -4px 0 8px; font-size: 12px; color: var(--x-text-3); }
+  .minis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .mini { min-width: 0; overflow: hidden; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 6px 6px 2px; cursor: pointer; text-align: left; color: var(--x-text); font: inherit; }
+  .mini:hover { background: var(--x-panel-2); }
+  .mini[aria-pressed='true'] { border-color: var(--x-line-2); background: var(--x-panel-2); }
+  .mt { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .mu { color: var(--x-text-3); font-weight: 400; }
+</style>

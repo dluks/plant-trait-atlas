@@ -2,10 +2,23 @@ import { atlasSource } from './data/atlas';
 import { mockSource } from './data/mock';
 import { loadTiles, type TilesIndex } from './data/tiles';
 import type { DataSource } from './data/source';
-import { MAX_PINS, sameSelection, type Selection, type ViewState } from './selection';
+import { TRAITS } from './data/traits';
+import {
+  DEFAULT_LAYER,
+  MAX_PINS,
+  ROLE_SLOT,
+  roleOf,
+  sameSelection,
+  selectionKey,
+  SERIES,
+  SERIES_DASH,
+  type Role,
+  type Selection,
+  type ViewState
+} from './selection';
 
 export const DEFAULT_VIEW: ViewState = {
-  layer: 'pca',
+  layer: DEFAULT_LAYER,
   layerTrait: 'X3106',
   selection: null,
   pins: [],
@@ -16,7 +29,14 @@ export const DEFAULT_VIEW: ViewState = {
 export const view: ViewState = $state(structuredClone(DEFAULT_VIEW));
 
 /** Transient interface state that does not belong in the URL. */
-export const ui = $state({ legendBiome: '' });
+export const ui = $state({
+  /** biome id under the pointer in the legend */
+  legendBiome: '',
+  /** phone layout: which sheet shows under the map */
+  mtab: 'layers' as 'layers' | 'selection' | 'compare',
+  /** the selection as the panel lists it: a cell with its ecoregion and biome, and so on */
+  rows: [] as { role: Role; sel: Selection }[]
+});
 
 /**
  * The web store's base URL is set at build time (VITE_DATA_URL); without it
@@ -25,28 +45,89 @@ export const ui = $state({ legendBiome: '' });
 export const DATA_URL = (import.meta.env.VITE_DATA_URL as string | undefined)?.replace(/\/$/, '');
 export const source: DataSource = DATA_URL ? atlasSource(DATA_URL) : mockSource;
 
+/** Whether the source's metadata (units, bin edges, the global mean) has loaded. */
+export const status = $state({ ready: false, failed: false });
+source.ready.then(
+  () => (status.ready = true),
+  () => (status.failed = true)
+);
+
+/** A trait's units: the source's once loaded, the built-in list before. */
+export const unitOf = (id: string) => (status.ready && source.unit(id)) || (TRAITS.find((t) => t.id === id)?.unit ?? '');
+
 /** tiles.json of the map layers, once loaded (stays null on the preview build). */
 export const tiles = $state<{ index: TilesIndex | null }>({ index: null });
 if (DATA_URL) loadTiles(DATA_URL).then((t) => (tiles.index = t));
+
+/** The trait shown large in the selection panel: the one opened there, else the map's trait. */
+export const focusTrait = () => view.openTrait ?? view.layerTrait;
 
 export function select(sel: Selection | null) {
   view.selection = sel;
 }
 
+// Each pin's color slot, by selection key. Kept apart from the URL: a link
+// rebuilds the slots from the order of its pins.
+const slots: Record<string, number> = $state({});
+
+function assignSlot(sel: Selection) {
+  const used = new Set(view.pins.filter((p) => !sameSelection(p, sel)).map((p) => slots[selectionKey(p)]));
+  let slot = ROLE_SLOT[roleOf(sel)];
+  if (used.has(slot)) {
+    slot = 0;
+    while (used.has(slot)) slot++;
+  }
+  slots[selectionKey(sel)] = slot;
+}
+
+/** Give pins read from a URL their slots, in order. */
+export function restoreSlots() {
+  for (const k of Object.keys(slots)) delete slots[k];
+  const pins = view.pins.slice();
+  view.pins = [];
+  for (const p of pins) pin(p);
+}
+
+export const pinIndex = (sel: Selection) => view.pins.findIndex((p) => sameSelection(p, sel));
+
 export function pin(sel: Selection) {
-  if (view.pins.some((p) => sameSelection(p, sel)) || view.pins.length >= MAX_PINS) return;
+  if (pinIndex(sel) >= 0 || view.pins.length >= MAX_PINS) return;
   view.pins.push(sel);
+  assignSlot(sel);
 }
 
 export function unpin(i: number) {
-  view.pins.splice(i, 1);
+  const [gone] = view.pins.splice(i, 1);
+  if (gone) delete slots[selectionKey(gone)];
 }
 
+export function togglePin(sel: Selection) {
+  const i = pinIndex(sel);
+  if (i >= 0) unpin(i);
+  else pin(sel);
+}
+
+export function clearPins() {
+  view.pins = [];
+  for (const k of Object.keys(slots)) delete slots[k];
+}
+
+/** A selection's color slot: its pin's slot, else the slot of its kind. */
+export function slotOf(sel: Selection): number {
+  const s = pinIndex(sel) >= 0 ? slots[selectionKey(sel)] : undefined;
+  return s ?? ROLE_SLOT[roleOf(sel)];
+}
+export const colorOf = (sel: Selection) => SERIES[slotOf(sel)];
+export const dashOf = (sel: Selection) => SERIES_DASH[slotOf(sel)];
+
+/** Choose the trait shown large in the selection panel. */
 export function openTrait(id: string | null) {
-  view.openTrait = id;
-  if (id) {
-    // Opening a trait colors the map by that trait's mean.
-    view.layer = 'trait';
-    view.layerTrait = id;
-  }
+  view.openTrait = id === view.layerTrait ? null : id;
+}
+
+/** Color the map by one trait's mean; the panel follows it. */
+export function showTraitLayer(id: string) {
+  view.layer = 'trait';
+  view.layerTrait = id;
+  view.openTrait = null;
 }

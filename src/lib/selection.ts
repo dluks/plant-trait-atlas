@@ -22,15 +22,32 @@ export interface ViewState {
 }
 
 export const MAX_PINS = 4;
-/** Okabe-Ito, in pin order. */
-export const PIN_COLORS = ['#0072b2', '#e69f00', '#009e73', '#cc79a7'];
+/** The layer a fresh visit opens on; kept out of the URL. */
+export const DEFAULT_LAYER: Layer = 'biome';
+
+/**
+ * Line colors of the four series a chart can hold. A cell, an ecoregion and a
+ * biome each have their own slot (ink, vermillion, blue); a pin keeps the slot
+ * of its kind when it is free and takes the first free one otherwise. The
+ * fourth slot (reddish purple) is also dashed, so no two series rely on hue alone.
+ */
+export const SERIES = ['#1a2229', '#d55e00', '#0072b2', '#cc79a7'];
+export const SERIES_DASH = [null, null, null, '5 3'];
+/** The dashed gray of the global reference distribution. */
+export const GLOBAL_COLOR = '#8a949d';
+
+export type Role = 'cell' | 'ecoregion' | 'biome';
+export const ROLE_SLOT: Record<Role, number> = { cell: 0, ecoregion: 1, biome: 2 };
+export const ROLE_LABEL: Record<Role, string> = { cell: 'Cell', ecoregion: 'Ecoregion', biome: 'Biome' };
+export const roleOf = (s: Selection): Role => (s.kind === 'cell' ? 'cell' : s.scheme);
 
 export const sameSelection = (a: Selection, b: Selection) =>
   a.kind === 'cell' && b.kind === 'cell'
     ? a.lon === b.lon && a.lat === b.lat
     : a.kind === 'region' && b.kind === 'region' && a.scheme === b.scheme && a.id === b.id;
 
-const encSel = (s: Selection) =>
+/** A stable key per selection, also its URL encoding. */
+export const selectionKey = (s: Selection) =>
   s.kind === 'cell' ? `c:${s.lon.toFixed(3)},${s.lat.toFixed(3)}` : `${s.scheme === 'biome' ? 'b' : 'e'}:${s.id}`;
 
 function decSel(v: string): Selection | null {
@@ -46,9 +63,9 @@ function decSel(v: string): Selection | null {
 /** View state to and from a URL query, so any view can be shared or put on a slide. */
 export function toQuery(v: ViewState): string {
   const q = new URLSearchParams();
-  if (v.layer !== 'pca') q.set('layer', v.layer === 'trait' ? `trait:${v.layerTrait}` : v.layer);
-  if (v.selection) q.set('sel', encSel(v.selection));
-  if (v.pins.length) q.set('pins', v.pins.map(encSel).join(';'));
+  if (v.layer !== DEFAULT_LAYER) q.set('layer', v.layer === 'trait' ? `trait:${v.layerTrait}` : v.layer);
+  if (v.selection) q.set('sel', selectionKey(v.selection));
+  if (v.pins.length) q.set('pins', v.pins.map(selectionKey).join(';'));
   if (v.openTrait) q.set('trait', v.openTrait);
   return q.toString();
 }

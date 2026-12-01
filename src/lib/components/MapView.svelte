@@ -3,9 +3,11 @@
     addProtocol,
     Map as MlMap,
     Marker,
-    NavigationControl,
     setWorkerUrl,
     type ExpressionSpecification,
+    type FilterSpecification,
+    type GeoJSONSourceSpecification,
+    type LngLatBoundsLike,
     type MapMouseEvent,
     type StyleSpecification
   } from 'maplibre-gl';
@@ -13,117 +15,113 @@
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { onMount } from 'svelte';
-  import { asset } from '$app/paths';
   import { Protocol } from 'pmtiles';
-  import { DATA_URL, openTrait, pin, select, tiles, ui, unpin, view } from '#lib/app.svelte.ts';
+  import { colorOf, DATA_URL, pinIndex, select, source, tiles, togglePin, ui, view } from '#lib/app.svelte.ts';
   import { tileLayerId } from '#lib/data/tiles.ts';
-  import { BIOME_COLORS, BIOMES } from '#lib/data/biomes.ts';
   import type { RegionScheme } from '#lib/data/source.ts';
-  import { isRegionLayer, MAX_PINS, PIN_COLORS, sameSelection, type Selection } from '#lib/selection.ts';
-  import { title } from '#lib/load.ts';
+  import { expand, title, type Row } from '#lib/load.ts';
+  import { anchorOf, biomeName, regionAt, regions } from '#lib/regions.svelte.ts';
+  import { isRegionLayer, MAX_PINS, ROLE_LABEL, selectionKey, type Selection } from '#lib/selection.ts';
 
   let container: HTMLDivElement;
   let map: MlMap | undefined = $state();
-  let markers: Marker[] = [];
+
+  const OCEAN = '#dceaf5';
+  const INK = '#1a2229';
+  // The land without Antarctica, framed for the first view and the fit button.
+  const WORLD: LngLatBoundsLike = [[-168, -56], [180, 78]];
 
   // No basemap: land comes from the biome boundaries, and the data layers
-  // (PCA, traits, FD, AOA) arrive as PMTiles on bwSFS once the data job has run.
+  // (PCA, traits, FD, AOA) arrive as PMTiles from the web store.
   const STYLE: StyleSpecification = {
     version: 8,
     sources: {},
-    layers: [{ id: 'ocean', type: 'background', paint: { 'background-color': '#dceaf5' } }]
+    layers: [{ id: 'ocean', type: 'background', paint: { 'background-color': OCEAN } }]
   };
-  const SCHEMES: RegionScheme[] = ['biome', 'ecoregion'];
-  const ATTRIBUTION = 'Regions: Olson et al. 2001, WWF';
-
-  /** Mix a hex color toward white (t > 0) or black (t < 0). */
-  function mix(hex: string, t: number): string {
-    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    const m = c.map((v) => Math.round(t >= 0 ? v + (255 - v) * t : v * (1 + t)));
-    return `rgb(${m.join(',')})`;
-  }
-  // Steps of a biome's color for its ecoregions. `shade` in the boundary file
-  // (scripts/shade_ecoregions.py) guarantees that two ecoregions of the same
-  // biome that share a border never get the same step.
-  const SHADES = [0, 0.3, -0.22, 0.52, -0.38];
-
-  type Feature = { properties: Record<string, unknown> };
-  const byBiome: Record<string, string[]> = {};
-
-  async function fetchRegions(scheme: RegionScheme) {
-    const res = await fetch(asset(`/regions/${scheme}s.geojson` as Parameters<typeof asset>[0]));
-    const fc = await res.json();
-    for (const f of fc.features as Feature[]) {
-      const p = f.properties;
-      const base = BIOME_COLORS[Number(scheme === 'biome' ? p.id : p.biome) - 1];
-      p.fill = scheme === 'biome' ? base : mix(base, SHADES[Number(p.shade ?? 0) % SHADES.length]);
-      p.line = mix(base, -0.35);
-      if (scheme === 'ecoregion') {
-        p.biomeName = BIOMES[Number(p.biome) - 1];
-        (byBiome[String(p.biome)] ??= []).push(String(p.id));
-      }
-    }
-    return fc;
-  }
-
-  /**
-   * Each region is drawn in its own color: a light fill and a thin border.
-   * Hovering, selecting or pointing at it in the legend darkens the fill and
-   * thickens the border. One feature is one region however many patches it
-   * has, so every patch responds together. All of this runs on feature state,
-   * which restyles without re-tiling the source.
-   */
-  const active: ExpressionSpecification = ['any',
-    ['boolean', ['feature-state', 'hover'], false],
-    ['boolean', ['feature-state', 'sel'], false],
-    ['boolean', ['feature-state', 'legend'], false]];
-
-  function addRegionLayers(m: MlMap, scheme: RegionScheme) {
-    m.addLayer({
-      id: `${scheme}-fill`, type: 'fill', source: scheme, layout: { visibility: 'none' },
-      paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['case', active, 0.92, 0.5] }
-    });
-    m.addLayer({
-      id: `${scheme}-line`, type: 'line', source: scheme, layout: { visibility: 'none', 'line-join': 'round' },
-      paint: { 'line-color': ['get', 'line'], 'line-width': ['case', active, 2.4, 0.7] }
-    });
-    // Pinned regions keep an outline in their pin color.
-    m.addLayer({
-      id: `${scheme}-pins`, type: 'line', source: scheme, layout: { visibility: 'none', 'line-join': 'round' },
-      paint: {
-        'line-color': ['coalesce', ['feature-state', 'pin'], '#000000'],
-        'line-width': ['case', ['to-boolean', ['feature-state', 'pin']], 2.6, 0]
-      }
-    });
-  }
 
   const loaded: Record<RegionScheme, boolean> = $state({ biome: false, ecoregion: false });
-  const requested: Partial<Record<RegionScheme, boolean>> = {};
-
-  async function loadScheme(m: MlMap, scheme: RegionScheme) {
-    requested[scheme] = true;
-    const data = await fetchRegions(scheme).catch(() => null);
-    if (!data) return;
-    m.addSource(scheme, { type: 'geojson', data, promoteId: 'id', attribution: ATTRIBUTION });
-    addRegionLayers(m, scheme);
-    loaded[scheme] = true;
-  }
-
-  /** Set one feature-state key on exactly these features of a source, clearing it elsewhere. */
-  const marked: Record<string, { source: string; id: string }[]> = {};
-  function mark(m: MlMap, key: string, source: string, ids: string[]) {
-    for (const f of marked[key] ?? []) if (m.getSource(f.source)) m.setFeatureState(f, { [key]: false });
-    marked[key] = m.getSource(source) ? ids.map((id) => ({ source, id })) : [];
-    for (const f of marked[key]) m.setFeatureState(f, { [key]: true });
-  }
-
   let styled = $state(false);
-  let tip = $state<{ text: string; x: number; y: number } | null>(null);
-  let hoverKey = '';
-  let menu = $state<{ sel: Selection; x: number; y: number } | null>(null);
-  const menuPin = $derived(menu ? view.pins.findIndex((p) => sameSelection(p, menu!.sel)) : -1);
 
-  function closeOnKey(e: KeyboardEvent) {
+  const NONE: FilterSpecification = ['==', ['get', 'id'], '__none__'];
+  const idsFilter = (ids: string[]): FilterSpecification => (ids.length ? ['in', ['get', 'id'], ['literal', ids]] : NONE);
+
+  /**
+   * Region layers. Biomes and ecoregions are drawn opaque in their biome color
+   * with thin white borders. Hover and selection add outlines on top, and the
+   * outline layers stay on whatever map layer is active.
+   */
+  async function addBiomes(m: MlMap) {
+    const r = await regions('biome');
+    if (!r) return;
+    m.addSource('biome', { type: 'geojson', data: r.data as unknown as GeoJSONSourceSpecification['data'] });
+    // Land under the data layers: the biome shapes in one gray.
+    m.addLayer({ id: 'land', type: 'fill', source: 'biome', paint: { 'fill-color': '#d9dde1' } }, m.getLayer('data') ? 'data' : undefined);
+    m.addLayer({ id: 'biome-fill', type: 'fill', source: 'biome', layout: { visibility: 'none' }, paint: { 'fill-color': ['get', 'fill'] } });
+    m.addLayer({
+      id: 'biome-line', type: 'line', source: 'biome', layout: { visibility: 'none', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': 0.6 }
+    });
+    m.addLayer({
+      id: 'biome-mark-halo', type: 'line', source: 'biome', filter: NONE, layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-opacity': 0.7 }
+    });
+    m.addLayer({
+      id: 'biome-mark-line', type: 'line', source: 'biome', filter: NONE, layout: { 'line-join': 'round' },
+      paint: { 'line-color': INK, 'line-width': 1, 'line-opacity': 0.85 }
+    });
+    loaded.biome = true;
+  }
+
+  async function addEcoregions(m: MlMap) {
+    const r = await regions('ecoregion');
+    if (!r) return;
+    m.addSource('ecoregion', { type: 'geojson', data: r.data as unknown as GeoJSONSourceSpecification['data'] });
+    const under = m.getLayer('biome-mark-halo') ? 'biome-mark-halo' : undefined;
+    m.addLayer({ id: 'ecoregion-fill', type: 'fill', source: 'ecoregion', layout: { visibility: 'none' }, paint: { 'fill-color': ['get', 'fill'] } }, under);
+    m.addLayer({
+      id: 'ecoregion-line', type: 'line', source: 'ecoregion', layout: { visibility: 'none', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-opacity': 0.55, 'line-width': 0.4 }
+    }, under);
+    // Invisible, for finding the ecoregion under the pointer on every layer.
+    m.addLayer({ id: 'ecoregion-hit', type: 'fill', source: 'ecoregion', paint: { 'fill-color': '#000000', 'fill-opacity': 0 } }, under);
+    m.addLayer({
+      id: 'ecoregion-hover', type: 'line', source: 'ecoregion', filter: NONE, layout: { 'line-join': 'round' },
+      paint: { 'line-color': INK, 'line-width': 1.2, 'line-opacity': 0.85 }
+    }, under);
+    m.addLayer({
+      id: 'ecoregion-mark-halo', type: 'line', source: 'ecoregion', filter: NONE, layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': 4.5 }
+    });
+    m.addLayer({
+      id: 'ecoregion-mark-line', type: 'line', source: 'ecoregion', filter: NONE, layout: { 'line-join': 'round' },
+      paint: { 'line-color': INK, 'line-width': 1.6 }
+    });
+    loaded.ecoregion = true;
+  }
+
+  let tip = $state<{ name: string; sub: string; x: number; y: number } | null>(null);
+  let coords = $state('');
+  let hoverBiome = $state('');
+  let hoverEco = $state('');
+  let menu = $state<{ rows: Row[]; x: number; y: number } | null>(null);
+
+  const fmtLL = (lon: number, lat: number) => title({ kind: 'cell', lon, lat });
+  const cellAt = (lng: number, lat: number): Extract<Selection, { kind: 'cell' }> => ({
+    kind: 'cell',
+    lon: Math.round(lng * 1000) / 1000,
+    lat: Math.round(lat * 1000) / 1000
+  });
+
+  /** Select the cell at a place (on the preview build, only on land). */
+  async function pickAt(lng: number, lat: number) {
+    if (Math.abs(lat) > 85) return;
+    const sel = cellAt(((lng + 540) % 360) - 180, lat);
+    if (source.preview && !(await regionAt('biome', sel.lon, sel.lat))) return;
+    select(sel);
+    if (matchMedia('(max-width: 760px)').matches) ui.mtab = 'selection';
+  }
+
+  function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') menu = null;
   }
 
@@ -131,98 +129,140 @@
     setWorkerUrl(workerUrl);
     // Map layers are PMTiles archives read with range requests from the web store.
     if (DATA_URL) addProtocol('pmtiles', new Protocol().tile);
-    const m = new MlMap({ container, style: STYLE, center: [10, 25], zoom: 1.4, attributionControl: { compact: true } });
-    map = m;
-    m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-    m.on('load', () => {
-      // Land under the data layers until their tiles exist: the biome shapes in one gray.
-      loadScheme(m, 'biome').then(() => {
-        if (!m.getSource('biome')) return;
-        m.addLayer({ id: 'land', type: 'fill', source: 'biome', paint: { 'fill-color': '#d4d4d8' } }, m.getLayer('data') ? 'data' : 'biome-fill');
-        m.setLayoutProperty('land', 'visibility', isRegionLayer(view.layer) ? 'none' : 'visible');
-      });
-      styled = true;
+    const m = new MlMap({
+      container,
+      style: STYLE,
+      bounds: WORLD,
+      fitBoundsOptions: { padding: 12 },
+      attributionControl: false,
+      renderWorldCopies: false,
+      dragRotate: false,
+      pitchWithRotate: false,
+      maxZoom: 9
     });
+    m.getCanvas().setAttribute('aria-label', 'World map. Click a place to select it. With the keyboard, arrow keys pan, plus and minus zoom, and Enter selects the place at the center.');
+    m.touchZoomRotate.disableRotation();
+    m.keyboard.disableRotation();
+    map = m;
+    m.on('load', () => {
+      m.fitBounds(WORLD, { padding: 12, duration: 0 });
+      styled = true;
+      addBiomes(m).then(() => addEcoregions(m));
+    });
+    const ro = new ResizeObserver(() => m.resize());
+    ro.observe(container);
 
-    // What a click selects follows the active layer: a region on a region
-    // layer, the 1 km cell under the pointer on every other layer.
-    const hitAt = (e: MapMouseEvent): Selection | null => {
-      const layer = view.layer;
-      if (isRegionLayer(layer)) {
-        if (!loaded[layer]) return null;
-        const f = m.queryRenderedFeatures(e.point, { layers: [`${layer}-fill`] })[0];
-        return f ? { kind: 'region', scheme: layer, id: String(f.properties.id), name: String(f.properties.name) } : null;
-      }
-      return { kind: 'cell', lon: Math.round(e.lngLat.lng * 1000) / 1000, lat: Math.round(e.lngLat.lat * 1000) / 1000 };
-    };
     m.on('click', (e: MapMouseEvent) => {
       menu = null;
-      const hit = hitAt(e);
-      if (hit?.kind === 'cell') openTrait(null);
-      select(hit);
+      pickAt(e.lngLat.lng, e.lngLat.lat);
     });
-    // Right click opens a small menu for the thing under the pointer.
-    m.on('contextmenu', (e: MapMouseEvent) => {
+    // Right click: a small menu to pin the cell, its ecoregion or its biome.
+    m.on('contextmenu', async (e: MapMouseEvent) => {
       e.originalEvent.preventDefault();
-      const hit = hitAt(e);
-      // Keep the menu inside the map near the right and bottom edges.
-      menu = hit ? { sel: hit, x: Math.min(e.point.x, container.clientWidth - 290), y: Math.min(e.point.y, container.clientHeight - 150) } : null;
+      const sel = cellAt(e.lngLat.wrap().lng, e.lngLat.lat);
+      if (source.preview && !(await regionAt('biome', sel.lon, sel.lat))) return;
+      const rows = await expand(sel);
+      menu = { rows, x: Math.min(e.point.x, container.clientWidth - 300), y: Math.min(e.point.y, container.clientHeight - 200) };
     });
     m.on('movestart', () => (menu = null));
 
-    // Hover touches the map only when the region under the pointer changes.
-    const hover = (scheme: RegionScheme | null, id: string) => {
-      const key = scheme ? `${scheme}:${id}` : '';
-      if (key === hoverKey) return;
-      hoverKey = key;
-      mark(m, 'hover', scheme ?? '', scheme ? [id] : []);
-      m.getCanvas().style.cursor = scheme ? 'pointer' : '';
-    };
+    // Hover is for mice; a tap also fires mouse events, which would leave a tooltip behind.
+    let touch = false;
+    container.addEventListener('pointerdown', (e) => (touch = e.pointerType === 'touch'), { capture: true });
+    container.addEventListener('pointermove', (e) => (touch = e.pointerType === 'touch'), { capture: true });
     m.on('mousemove', (e: MapMouseEvent) => {
-      const layer = view.layer;
-      const f = isRegionLayer(layer) && loaded[layer] ? m.queryRenderedFeatures(e.point, { layers: [`${layer}-fill`] })[0] : undefined;
-      if (!f || !isRegionLayer(layer)) {
-        hover(null, '');
+      if (touch) {
+        hoverBiome = '';
+        hoverEco = '';
         tip = null;
         return;
       }
-      const p = f.properties;
-      hover(layer, String(p.id));
-      tip = { text: p.biomeName ? `${p.name} · ${p.biomeName}` : String(p.name), x: e.point.x, y: e.point.y };
+      const ll = e.lngLat.wrap();
+      coords = fmtLL(ll.lng, ll.lat);
+      if (view.layer === 'biome') {
+        hoverEco = '';
+        const f = loaded.biome ? m.queryRenderedFeatures(e.point, { layers: ['biome-fill'] })[0] : undefined;
+        hoverBiome = f ? String(f.properties.id) : '';
+        tip = f ? { name: biomeName(f.properties.id), sub: 'Biome', x: e.point.x, y: e.point.y } : null;
+      } else {
+        hoverBiome = '';
+        const f = loaded.ecoregion ? m.queryRenderedFeatures(e.point, { layers: ['ecoregion-hit'] })[0] : undefined;
+        hoverEco = f ? String(f.properties.id) : '';
+        tip = f ? { name: String(f.properties.name), sub: biomeName(f.properties.biome), x: e.point.x, y: e.point.y } : null;
+      }
+      m.getCanvas().style.cursor = tip ? 'pointer' : '';
     });
     m.on('mouseout', () => {
-      hover(null, '');
+      hoverBiome = '';
+      hoverEco = '';
       tip = null;
+      coords = '';
     });
-    return () => m.remove();
+    // Enter on the focused map selects the place at its center.
+    m.getCanvas().addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const c = m.getCenter();
+      pickAt(c.lng, c.lat);
+    });
+    return () => {
+      ro.disconnect();
+      m.remove();
+    };
   });
 
-  // Load a region layer the first time it is switched on, and show only the active one.
+  // Show only the active region layer; the gray land sits under the data layers.
   $effect(() => {
     const m = map;
     const layer = view.layer;
     if (!m || !styled) return;
-    if (isRegionLayer(layer) && !requested[layer]) loadScheme(m, layer);
-    for (const scheme of SCHEMES) {
-      if (!loaded[scheme]) continue;
-      for (const part of ['fill', 'line', 'pins']) m.setLayoutProperty(`${scheme}-${part}`, 'visibility', layer === scheme ? 'visible' : 'none');
+    const vis = (id: string, on: boolean) => m.getLayer(id) && m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    if (loaded.biome) {
+      vis('biome-fill', layer === 'biome');
+      vis('biome-line', layer === 'biome');
+      vis('land', !isRegionLayer(layer));
     }
-    if (m.getLayer('land')) m.setLayoutProperty('land', 'visibility', isRegionLayer(layer) ? 'none' : 'visible');
+    if (loaded.ecoregion) {
+      vis('ecoregion-fill', layer === 'ecoregion');
+      vis('ecoregion-line', layer === 'ecoregion');
+    }
   });
 
-  // The selected region, and the biome under the pointer in the legend (on the
-  // ecoregion layer, every ecoregion of that biome).
+  // Pointing at a biome (on the map or in the legend) fades every other one;
+  // pointing at an ecoregion outlines it.
   $effect(() => {
     const m = map;
-    const sel = view.selection;
     const layer = view.layer;
-    const legend = ui.legendBiome;
-    if (!m || !loaded.biome && !loaded.ecoregion) return;
-    if (sel?.kind === 'region' && loaded[sel.scheme]) mark(m, 'sel', sel.scheme, [sel.id]);
-    else mark(m, 'sel', '', []);
-    if (legend && layer === 'biome') mark(m, 'legend', 'biome', [legend]);
-    else if (legend && layer === 'ecoregion' && loaded.ecoregion) mark(m, 'legend', 'ecoregion', byBiome[legend] ?? []);
-    else mark(m, 'legend', '', []);
+    const hl = (layer === 'biome' && hoverBiome) || ui.legendBiome;
+    if (!m) return;
+    if (loaded.biome) {
+      const o: ExpressionSpecification | number = layer === 'biome' && hl ? ['case', ['==', ['get', 'id'], hl], 1, 0.32] : 1;
+      m.setPaintProperty('biome-fill', 'fill-opacity', o);
+    }
+    if (loaded.ecoregion) {
+      const o: ExpressionSpecification | number =
+        layer === 'ecoregion' && ui.legendBiome ? ['case', ['==', ['to-string', ['get', 'biome']], ui.legendBiome], 1, 0.32] : 1;
+      m.setPaintProperty('ecoregion-fill', 'fill-opacity', o);
+      m.setFilter('ecoregion-hover', hoverEco ? idsFilter([hoverEco]) : NONE);
+    }
+  });
+
+  // Outlines: the selected ecoregion and every pinned one get a halo and an ink
+  // line; biomes, being large, a thinner one.
+  $effect(() => {
+    const m = map;
+    const eco = new Set<string>();
+    const bio = new Set<string>();
+    for (const p of view.pins) if (p.kind === 'region') (p.scheme === 'ecoregion' ? eco : bio).add(p.id);
+    for (const r of ui.rows) if (r.sel.kind === 'region' && (r.role === 'ecoregion' || r === ui.rows[0])) (r.sel.scheme === 'ecoregion' ? eco : bio).add(r.sel.id);
+    if (!m) return;
+    if (loaded.ecoregion) {
+      m.setFilter('ecoregion-mark-halo', idsFilter([...eco]));
+      m.setFilter('ecoregion-mark-line', idsFilter([...eco]));
+    }
+    if (loaded.biome) {
+      m.setFilter('biome-mark-halo', idsFilter([...bio]));
+      m.setFilter('biome-mark-line', idsFilter([...bio]));
+    }
   });
 
   // The data layer (PCA, a trait mean, Rao's Q, FDis, AOA) under the region
@@ -240,87 +280,111 @@
     }
     shownTile = want;
     if (!entry) return;
-    m.addSource('data', {
-      type: 'raster',
-      url: `pmtiles://${DATA_URL}/tiles/${entry.file}`,
-      tileSize: 256,
-      attribution: 'Trait maps: Lusk et al., in preparation'
-    });
+    m.addSource('data', { type: 'raster', url: `pmtiles://${DATA_URL}/tiles/${entry.file}`, tileSize: 256 });
     m.addLayer(
       { id: 'data', type: 'raster', source: 'data', paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } },
       m.getLayer('biome-fill') ? 'biome-fill' : undefined
     );
   });
 
-  // Pinned regions keep an outline in their pin color.
-  let pinned: { source: string; id: string }[] = [];
+  // Where each pinned region's dot sits, worked out once per pin.
+  const anchors: Record<string, [number, number] | null> = $state({});
   $effect(() => {
-    const m = map;
-    const pins = view.pins.map((p, i) => [p, PIN_COLORS[i]] as const);
-    if (!m || !loaded.biome && !loaded.ecoregion) return;
-    pinned.forEach((f) => m.getSource(f.source) && m.removeFeatureState(f, 'pin'));
-    pinned = [];
-    for (const [p, color] of pins) {
-      if (p.kind !== 'region' || !loaded[p.scheme]) continue;
-      const f = { source: p.scheme, id: p.id };
-      m.setFeatureState(f, { pin: color });
-      pinned.push(f);
+    const s = view.selection;
+    const near = s?.kind === 'cell' ? ([s.lon, s.lat] as [number, number]) : undefined;
+    for (const p of view.pins) {
+      const k = selectionKey(p);
+      if (p.kind !== 'region' || k in anchors) continue;
+      anchors[k] = null;
+      anchorOf(p.scheme, p.id, near).then((a) => (anchors[k] = a));
     }
   });
 
-  function dot(color: string, label: string) {
+  // Cells are small squares, pinned regions a dot, each in its series color.
+  let markers: Marker[] = [];
+  function markEl(color: string, round: boolean) {
     const el = document.createElement('div');
-    el.style.cssText = `width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid ${color};font:600 11px Inter,sans-serif;color:${color};display:flex;align-items:center;justify-content:center;box-sizing:border-box`;
-    el.textContent = label;
+    const s = round ? 11 : 10;
+    el.style.cssText = `width:${s}px;height:${s}px;background:${color};border:2px solid #fff;box-sizing:content-box;border-radius:${round ? '50%' : '1px'};box-shadow:0 0 0 1px rgba(16,24,32,.25);pointer-events:none`;
     return el;
   }
-
   $effect(() => {
     const m = map;
     if (!m) return;
     markers.forEach((mk) => mk.remove());
-    const cells: [Selection, string, string][] = view.pins.map((p: Selection, i: number) => [p, PIN_COLORS[i], String(i + 1)]);
-    if (view.selection) cells.push([view.selection, '#18181b', '']);
-    markers = cells
-      .filter(([s]) => s.kind === 'cell')
-      .map(([s, c, l]) => new Marker({ element: dot(c, l) }).setLngLat([(s as { lon: number }).lon, (s as { lat: number }).lat]).addTo(m));
+    const items: [Selection, [number, number], boolean][] = [];
+    for (const p of view.pins) {
+      if (p.kind === 'cell') items.push([p, [p.lon, p.lat], false]);
+      else {
+        const a = anchors[selectionKey(p)];
+        if (a) items.push([p, a, true]);
+      }
+    }
+    const s = view.selection;
+    if (s?.kind === 'cell' && pinIndex(s) < 0) items.push([s, [s.lon, s.lat], false]);
+    markers = items.map(([sel, ll, round]) => new Marker({ element: markEl(colorOf(sel), round) }).setLngLat(ll).addTo(m));
   });
+
+  const zoomIn = () => map?.zoomIn();
+  const zoomOut = () => map?.zoomOut();
+  const fit = () => map?.fitBounds(WORLD, { padding: 12, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 });
 </script>
 
+<svelte:window onkeydown={onKey} />
 <div class="map" bind:this={container}></div>
-<svelte:window onkeydown={closeOnKey} />
+
+<div class="map-ctrl" role="group" aria-label="Zoom">
+  <button type="button" aria-label="Zoom in" onclick={zoomIn}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4v12M4 10h12" /></svg></button>
+  <button type="button" aria-label="Zoom out" onclick={zoomOut}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10h12" /></svg></button>
+  <button type="button" aria-label="Fit the world" onclick={fit}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5V3.5h4M16.5 7.5V3.5h-4M3.5 12.5v4h4M16.5 12.5v4h-4" /></svg></button>
+</div>
+{#if coords}<div class="coords">{coords}</div>{/if}
+
 {#if menu}
-  {@const sel = menu.sel}
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <div class="scrim" onclick={() => (menu = null)} oncontextmenu={(e) => { e.preventDefault(); menu = null; }}></div>
   <div class="menu" role="menu" style="left: {menu.x}px; top: {menu.y}px">
-    <div class="menu-head">
-      <span class="kicker">{sel.kind === 'cell' ? '1 km cell' : sel.scheme === 'biome' ? 'Biome' : 'Ecoregion'}</span>
-      <span class="menu-title">{title(sel)}</span>
-    </div>
-    {#if menuPin >= 0}
-      <button type="button" role="menuitem" onclick={() => { unpin(menuPin); menu = null; }}>Remove from comparison</button>
-    {:else}
-      <button type="button" role="menuitem" disabled={view.pins.length >= MAX_PINS} onclick={() => { pin(sel); menu = null; }}>
-        {view.pins.length >= MAX_PINS ? `Compare is full (${MAX_PINS})` : 'Pin to compare'}
+    {#each menu.rows as r (r.role)}
+      {@const pinned = pinIndex(r.sel) >= 0}
+      <button type="button" role="menuitem" disabled={!pinned && view.pins.length >= MAX_PINS} onclick={() => { togglePin(r.sel); menu = null; }}>
+        <span class="mk">{pinned ? 'Unpin' : 'Pin'} {ROLE_LABEL[r.role].toLowerCase()}</span>
+        <span class="mn">{title(r.sel)}</span>
       </button>
-    {/if}
-    <button type="button" role="menuitem" onclick={() => { if (sel.kind === 'cell') openTrait(null); select(sel); menu = null; }}>Show distributions</button>
+    {/each}
+    <button type="button" role="menuitem" onclick={() => { select(menu!.rows[0].sel); menu = null; }}><span class="mk">Select this place</span></button>
+    {#if view.pins.length >= MAX_PINS}<p class="full">Compare holds four. Remove one to add another.</p>{/if}
   </div>
 {/if}
 {#if tip && !menu}
-  <div class="tip" style="left: {tip.x + 14}px; top: {tip.y + 14}px">{tip.text}</div>
+  <div class="tip" style="left: {tip.x + 14}px; top: {Math.max(8, tip.y - 52)}px">
+    <div>{tip.name}</div>
+    <div class="t2">{tip.sub}</div>
+  </div>
 {/if}
 
 <style>
   .map { position: absolute; inset: 0; }
+  .map :global(canvas:focus-visible) { outline: 2px solid #23598c; outline-offset: -2px; }
+  .map-ctrl { position: absolute; bottom: 12px; right: 12px; z-index: 2; display: flex; flex-direction: column; background: var(--x-panel); border: 1px solid var(--x-line-2); border-radius: 6px; overflow: hidden; }
+  .map-ctrl button { width: 36px; height: 36px; border: 0; background: transparent; color: var(--x-text); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .map-ctrl button + button { border-top: 1px solid var(--x-line-2); }
+  .map-ctrl button:hover { background: var(--x-panel-2); }
+  .map-ctrl svg { width: 18px; height: 18px; }
+  .coords { position: absolute; left: 12px; bottom: 10px; z-index: 2; font-size: 12px; color: var(--x-text-2); background: rgba(255, 255, 255, 0.88); padding: 2px 8px; border-radius: 4px; pointer-events: none; }
+  .tip { position: absolute; z-index: 5; pointer-events: none; background: #ffffff; box-shadow: 0 2px 8px rgba(16, 24, 32, 0.12); border: 1px solid var(--x-line-2); border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.4; max-width: 280px; color: var(--x-text); }
+  .t2 { color: var(--x-text-2); }
   .scrim { position: absolute; inset: 0; z-index: 4; }
-  .menu { position: absolute; z-index: 5; min-width: 200px; max-width: 280px; padding: 4px; background: #fff; border: 1px solid #d4d4d8; border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); display: flex; flex-direction: column; }
-  .menu-head { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px 8px; border-bottom: 1px solid #e4e4e7; margin-bottom: 4px; }
-  .kicker { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #52525b; }
-  .menu-title { font-size: 13px; font-weight: 600; line-height: 1.3; }
-  .menu button { min-height: 34px; padding: 0 10px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 13px; text-align: left; cursor: pointer; color: #18181b; }
-  .menu button:hover:not(:disabled) { background: #f4f4f5; }
-  .menu button:disabled { color: #a1a1aa; cursor: default; }
-  .tip { position: absolute; z-index: 3; pointer-events: none; max-width: 280px; padding: 6px 9px; border-radius: 6px; background: #18181b; color: #fff; font-size: 12px; line-height: 1.4; }
+  .menu { position: absolute; z-index: 5; width: 288px; padding: 4px; background: #ffffff; border: 1px solid var(--x-line-2); border-radius: 6px; box-shadow: 0 2px 8px rgba(16, 24, 32, 0.12); display: flex; flex-direction: column; }
+  .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 10px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 13px; text-align: left; cursor: pointer; color: var(--x-text); min-height: 34px; justify-content: center; }
+  .menu button:hover:not(:disabled) { background: var(--x-panel-2); }
+  .menu button:disabled { opacity: 0.5; cursor: default; }
+  .mk { font-weight: 500; }
+  .mn { color: var(--x-text-2); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .full { margin: 4px 10px 6px; font-size: 12px; color: #9a5200; }
+  @media (max-width: 760px) {
+    .map-ctrl { bottom: 8px; right: 8px; flex-direction: row; }
+    .map-ctrl button { width: 34px; height: 34px; }
+    .map-ctrl button + button { border-top: 0; border-left: 1px solid var(--x-line-2); }
+    .coords { display: none; }
+  }
 </style>

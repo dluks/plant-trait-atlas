@@ -22,18 +22,18 @@ export const BIOMES = [
  * neighbors in hue differ in lightness so the map reads without color alone.
  */
 export const BIOME_COLORS = [
-  '#1b7837', // tropical moist broadleaf
-  '#8fbf3f', // tropical dry broadleaf
-  '#35978f', // tropical coniferous
-  '#b8e0a8', // temperate broadleaf and mixed
-  '#01574f', // temperate conifer
-  '#8c96c6', // boreal
-  '#e6ab02', // tropical grasslands and savannas
-  '#f2e394', // temperate grasslands
-  '#4d9ad1', // flooded grasslands
-  '#a6712a', // montane grasslands
-  '#c9c1b4', // tundra (warm gray, so it stays apart from the pale blue water)
-  '#d6604d', // Mediterranean
-  '#f3d9b8', // deserts
-  '#c51b7d' // mangroves
+  '#255606', // tropical moist broadleaf
+  '#90a10c', // tropical dry broadleaf
+  '#17a293', // tropical coniferous
+  '#a1c290', // temperate broadleaf and mixed
+  '#064545', // temperate conifer
+  '#5c6fbc', // boreal
+  '#ebc30e', // tropical grasslands and savannas
+  '#fce89b', // temperate grasslands
+  '#1da3cd', // flooded grasslands
+  '#865945', // montane grasslands
+  '#b0cff5', // tundra
+  '#d16b66', // Mediterranean
+  '#fae2cd', // deserts
+  '#a53683' // mangroves
 ];

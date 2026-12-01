@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fromQuery, toQuery, type ViewState } from './selection';
 
 const defaults: ViewState = {
-  layer: 'pca',
+  layer: 'biome',
   layerTrait: 'X3106',
   selection: null,
   pins: [],
@@ -33,9 +33,15 @@ describe('URL state', () => {
     expect(toQuery(defaults)).toBe('');
   });
 
+  it('round-trips a non-default data layer', () => {
+    const v: ViewState = { ...defaults, layer: 'pca' };
+    expect(toQuery(v)).toBe('layer=pca');
+    expect(fromQuery(toQuery(v), defaults)).toEqual(v);
+  });
+
   it('ignores malformed values and caps pins at four', () => {
     const v = fromQuery('layer=bogus&sel=c:abc&pins=c:1,1;c:2,2;c:3,3;c:4,4;c:5,5', defaults);
-    expect(v.layer).toBe('pca');
+    expect(v.layer).toBe('biome');
     expect(v.selection).toBeNull();
     expect(v.pins).toHaveLength(4);
   });

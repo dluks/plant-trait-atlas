@@ -1,16 +1,29 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { DEFAULT_VIEW, view } from '#lib/app.svelte.ts';
-  import LayerControl from '#lib/components/LayerControl.svelte';
+  import { DEFAULT_VIEW, restoreSlots, ui, view } from '#lib/app.svelte.ts';
+  import CompareDock from '#lib/components/CompareDock.svelte';
+  import LayersPanel from '#lib/components/LayersPanel.svelte';
   import MapView from '#lib/components/MapView.svelte';
-  import Panel from '#lib/components/Panel.svelte';
-  import { fromQuery, toQuery } from '#lib/selection.ts';
+  import SelectionPanel from '#lib/components/SelectionPanel.svelte';
+  import { expand } from '#lib/load.ts';
+  import { roleOf, toQuery, fromQuery } from '#lib/selection.ts';
 
   let ready = $state(false);
+  let leftClosed = $state(false);
+  let rightClosed = $state(false);
+  let reopenL: HTMLButtonElement | undefined = $state();
+  let reopenR: HTMLButtonElement | undefined = $state();
 
   onMount(() => {
     Object.assign(view, fromQuery(location.search, DEFAULT_VIEW));
+    restoreSlots();
     ready = true;
+    // Between phone and desktop widths the map gets the room: layers start closed.
+    const mid = matchMedia('(min-width: 761px) and (max-width: 1100px)');
+    const apply = () => (leftClosed = mid.matches);
+    apply();
+    mid.addEventListener('change', apply);
+    return () => mid.removeEventListener('change', apply);
   });
 
   // Keep the URL in step with the view, so any view can be shared.
@@ -18,47 +31,147 @@
     const q = toQuery(view);
     if (ready) history.replaceState(history.state, '', q ? `?${q}` : location.pathname);
   });
+
+  // The selection as the panel and map list it: a cell, its ecoregion and its biome.
+  $effect(() => {
+    const sel = view.selection;
+    if (!sel) {
+      ui.rows = [];
+      return;
+    }
+    let live = true;
+    ui.rows = [{ role: roleOf(sel), sel }];
+    expand(sel).then((rows) => {
+      if (live) ui.rows = rows;
+    });
+    return () => {
+      live = false;
+    };
+  });
+
+  async function collapse(side: 'l' | 'r', closed: boolean) {
+    if (side === 'l') leftClosed = closed;
+    else rightClosed = closed;
+    await Promise.resolve();
+    requestAnimationFrame(() => {
+      if (closed) (side === 'l' ? reopenL : reopenR)?.focus();
+    });
+  }
+
+  const tabs: ['layers' | 'selection' | 'compare', string][] = [
+    ['layers', 'Layers'],
+    ['selection', 'Selection'],
+    ['compare', 'Compare']
+  ];
 </script>
 
 <svelte:head>
-  <title>Explore the maps · Plant trait atlas</title>
-  <meta name="description" content="Explore global 1 km maps of plant trait distributions. Research in preparation; data under embargo." />
+  <title>Explorer · Plant Trait Atlas</title>
+  <meta name="description" content="Explore global maps of plant trait distributions: biomes, ecoregions and single cells, compared trait by trait." />
 </svelte:head>
 
-<div class="app">
-  <header>
-    <a class="title" href="../">Beyond the mean: a global atlas of plant trait distributions</a>
-    <nav>
-      <a href="../">The study</a>
-      <a href="./" aria-current="page">Explore the maps</a>
-    </nav>
-    <span class="embargo">In preparation · data under embargo</span>
-  </header>
-  <main>
-    <div class="mapwrap">
-      <MapView />
-      <LayerControl />
+<div class="x-scope x-view">
+  <div class="x-app" class:lc={leftClosed} class:rc={rightClosed} data-mtab={ui.mtab}>
+    <aside class="x-panel x-left" aria-label="Layers">
+      <LayersPanel oncollapse={() => collapse('l', true)} />
+    </aside>
+
+    <div class="x-center">
+      <div class="x-map">
+        <MapView />
+        {#if leftClosed}
+          <button class="reopen l" type="button" bind:this={reopenL} onclick={() => collapse('l', false)}>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5l5 5-5 5" /></svg>Layers
+          </button>
+        {/if}
+        {#if rightClosed}
+          <button class="reopen r" type="button" bind:this={reopenR} onclick={() => collapse('r', false)}>
+            Selection<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5l-5 5 5 5" /></svg>
+          </button>
+        {/if}
+      </div>
+      <CompareDock />
     </div>
-    <Panel />
-  </main>
+
+    <aside class="x-panel x-right" aria-label="Selection">
+      <SelectionPanel oncollapse={() => collapse('r', true)} />
+    </aside>
+
+    <div class="m-tabs" role="tablist" aria-label="Explorer panels">
+      {#each tabs as [id, name] (id)}
+        <button class="tab" role="tab" type="button" aria-selected={ui.mtab === id} onclick={() => (ui.mtab = id)}>
+          {name}{#if id === 'compare' && view.pins.length}&nbsp;({view.pins.length}){/if}
+        </button>
+      {/each}
+    </div>
+  </div>
 </div>
 
 <style>
-  :global(body) { margin: 0; font-family: Inter, system-ui, sans-serif; color: #18181b; }
-  .app { height: 100dvh; display: flex; flex-direction: column; }
-  header { height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 32px; padding: 0 24px; border-bottom: 1px solid #d4d4d8; }
-  .title { font-size: 16px; font-weight: 600; color: inherit; text-decoration: none; }
-  nav { display: flex; gap: 20px; font-size: 14px; }
-  nav a { text-decoration: none; color: #52525b; }
-  nav a[aria-current='page'] { color: #18181b; font-weight: 600; }
-  .embargo { margin-left: auto; font-size: 12px; padding: 6px 10px; border-radius: 999px; background: #fef3c7; color: #78350f; white-space: nowrap; }
-  main { flex: 1; display: flex; min-height: 0; }
-  .mapwrap { flex: 1; position: relative; min-width: 0; background: #dceaf5; }
+  /* One light, neutral theme in both color schemes. */
+  .x-scope {
+    --x-app: #f5f6f7; --x-panel: #ffffff; --x-panel-2: #f1f3f5; --x-line: #e2e6e9; --x-line-2: #cdd3d8;
+    --x-text: #1a2229; --x-text-2: #47525c; --x-text-3: #5f6a74;
+    --x-ocean: #dceaf5;
+    --x-accent: #23598c; --x-accent-ink: #ffffff;
+    color-scheme: light;
+  }
+  .x-view { flex: 1; min-height: 0; background: var(--x-app); color: var(--x-text); font-size: 14px; line-height: 1.45; }
+  .x-view :global(:focus-visible) { outline-color: #23598c; }
+  .x-app { display: grid; grid-template-columns: 280px minmax(0, 1fr) 384px; height: 100%; min-height: 0; }
+  .x-app.lc { grid-template-columns: 0 minmax(0, 1fr) 384px; }
+  .x-app.rc { grid-template-columns: 280px minmax(0, 1fr) 0; }
+  .x-app.lc.rc { grid-template-columns: 0 minmax(0, 1fr) 0; }
+  .x-app.lc .x-left, .x-app.rc .x-right { display: none; }
+  .x-panel { background: var(--x-panel); min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #cdd3d8 transparent; }
+  .x-left { grid-column: 1; grid-row: 1; border-right: 1px solid var(--x-line); display: flex; flex-direction: column; min-width: 0; }
+  .x-right { grid-column: 3; grid-row: 1; border-left: 1px solid var(--x-line); min-width: 0; }
+  .x-center { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+  .x-map { position: relative; min-height: 0; background: var(--x-ocean); overflow: hidden; }
+  .reopen { position: absolute; top: 12px; z-index: 3; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--x-line-2); background: var(--x-panel); color: var(--x-text); cursor: pointer; font: inherit; font-size: 14px; }
+  .reopen:hover { background: var(--x-panel-2); }
+  .reopen svg { width: 16px; height: 16px; }
+  .reopen.l { left: 12px; }
+  .reopen.r { right: 12px; }
+  .m-tabs { display: none; }
+
+  /* Shared panel parts. */
+  .x-view :global(.p-head) { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--x-line); position: sticky; top: 0; background: var(--x-panel); z-index: 2; }
+  .x-view :global(.p-head h2) { margin: 0; font-size: 15px; font-weight: 600; line-height: 32px; color: var(--x-text); }
+  .x-view :global(.x-btn-icon) { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 0; background: transparent; color: var(--x-text-2); cursor: pointer; flex: none; padding: 0; }
+  .x-view :global(.x-btn-icon:hover:not(:disabled)) { background: var(--x-panel-2); color: var(--x-text); }
+  .x-view :global(.x-btn-icon:disabled) { opacity: 0.4; cursor: default; }
+  .x-view :global(.x-btn-icon svg) { width: 18px; height: 18px; }
+  .x-view :global(.p-sec) { padding: 16px; border-bottom: 1px solid var(--x-line); }
+  .x-view :global(.p-sec:last-child) { border-bottom: 0; }
+  .x-view :global(.p-sec h3) { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--x-text-2); }
+  .x-view :global(.radio) { display: flex; align-items: center; gap: 10px; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; cursor: pointer; color: var(--x-text); }
+  .x-view :global(.radio:hover) { background: var(--x-panel-2); }
+  .x-view :global(.radio input) { accent-color: #23598c; width: 16px; height: 16px; margin: 0; flex: none; }
+  .x-view :global(.radio .cnt) { margin-left: auto; color: var(--x-text-3); font-size: 13px; }
+  .x-view :global(.x-select) { width: 100%; height: 36px; border-radius: 6px; border: 1px solid var(--x-line-2); background: var(--x-panel-2); color: var(--x-text); padding: 0 10px; font: inherit; font-size: 14px; }
+  .x-view :global(.x-btn) { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--x-line-2); background: var(--x-panel-2); color: var(--x-text); cursor: pointer; font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .x-view :global(.x-btn:hover:not(:disabled)) { background: #e6eaed; }
+  .x-view :global(.x-btn:disabled) { opacity: 0.5; cursor: default; }
+
+  @media (max-width: 1100px) {
+    .x-app { grid-template-columns: 248px minmax(0, 1fr) 336px; }
+    .x-app.lc { grid-template-columns: 0 minmax(0, 1fr) 336px; }
+    .x-app.rc { grid-template-columns: 248px minmax(0, 1fr) 0; }
+  }
+  /* Phone: the map on top, a sheet with tabs below. */
   @media (max-width: 760px) {
-    header { gap: 12px; padding: 0 12px; }
-    .title, nav { display: none; }
-    .embargo { margin: 0 auto; }
-    main { flex-direction: column; }
-    .mapwrap { min-height: 40vh; }
+    .x-app, .x-app.lc, .x-app.rc, .x-app.lc.rc { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 48%) auto minmax(0, 1fr); grid-template-areas: 'map' 'tabs' 'sheet'; }
+    .x-center { display: contents; }
+    .x-map { grid-area: map; }
+    .x-left, .x-right, .x-center > :global(.x-dock) { grid-area: sheet; border: 0; display: none !important; }
+    .x-app[data-mtab='layers'] .x-left { display: flex !important; }
+    .x-app[data-mtab='selection'] .x-right { display: block !important; }
+    .x-app[data-mtab='compare'] .x-center > :global(.x-dock) { display: flex !important; overflow: hidden; }
+    .m-tabs { grid-area: tabs; display: flex; background: var(--x-panel); border-top: 1px solid var(--x-line); border-bottom: 1px solid var(--x-line); position: relative; z-index: 3; padding: 0 8px; }
+    .m-tabs .tab { flex: 1; height: 40px; border: 0; background: transparent; color: var(--x-text-2); cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; border-bottom: 2px solid transparent; }
+    .m-tabs .tab[aria-selected='true'] { color: var(--x-text); border-bottom-color: var(--x-accent); }
+    .x-view :global(.p-head) { display: none; }
+    .reopen { display: none; }
   }
 </style>
