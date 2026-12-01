@@ -57,14 +57,16 @@
       </div>
 
       <figure class="thumb">
-        <img
-          src={asset('figures/lusk2026-fig3-trait-maps.webp')}
-          width="1000"
-          height="1437"
-          loading="lazy"
-          alt="Maps of six traits (leaf N per area, SLA, stem conduit diameter, rooting depth, leaf area and stem specific density) over Europe and Africa, and over the Americas, each with its color scale."
-        />
-        <figcaption class="figcap">Six of the 31 trait maps at 1 km, over Europe and Africa (top) and the Americas (bottom). Lusk et al. (2026), Fig. 3, CC BY 4.0.</figcaption>
+        <a href={asset('figures/lusk2026-fig3-trait-maps.webp')} aria-label="Open the full figure">
+          <img
+            src={asset('figures/lusk2026-fig3-americas.webp')}
+            width="1440"
+            height="864"
+            loading="lazy"
+            alt="Maps of six traits (leaf N per area, SLA, stem conduit diameter, rooting depth, leaf area and stem specific density) over Central and South America, each with its color scale."
+          />
+        </a>
+        <figcaption class="figcap">Six of the 31 trait maps at 1 km over Central and South America, cropped from Lusk et al. (2026), Fig. 3, CC BY 4.0. <a href={asset('figures/lusk2026-fig3-trait-maps.webp')}>Full figure</a> with Europe and Africa.</figcaption>
       </figure>
 
       <h2>Abstract</h2>
@@ -148,7 +150,8 @@
   .authors-all summary { cursor: pointer; color: var(--accent); font-weight: 500; width: max-content; }
   .authors-all p { margin: 8px 0 0; }
   .thumb { margin: 32px 0 0; }
-  .thumb img { display: block; width: 100%; max-width: 600px; height: auto; background: #ffffff; border-radius: 4px; }
+  .thumb > a { display: block; cursor: zoom-in; }
+  .thumb img { display: block; width: 100%; height: auto; background: #ffffff; border-radius: 4px; }
   .doi { white-space: nowrap; font-size: 13px; }
   .table-wrap { overflow-x: auto; margin: 0 0 8px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
