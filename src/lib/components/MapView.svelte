@@ -7,14 +7,13 @@
     type ExpressionSpecification,
     type FilterSpecification,
     type GeoJSONSourceSpecification,
-    type LngLatBoundsLike,
     type MapMouseEvent,
     type StyleSpecification
   } from 'maplibre-gl';
   // Bundle MapLibre's worker (and the shared chunk it imports) as one ES module file.
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
   import 'maplibre-gl/dist/maplibre-gl.css';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { Protocol } from 'pmtiles';
   import { colorOf, DATA_URL, pinIndex, select, source, tiles, togglePin, ui, view } from '#lib/app.svelte.ts';
   import { tileLayerId } from '#lib/data/tiles.ts';
@@ -29,7 +28,24 @@
   const OCEAN = '#dceaf5';
   const INK = '#1a2229';
   // The land without Antarctica, framed for the first view and the fit button.
-  const WORLD: LngLatBoundsLike = [[-168, -56], [180, 78]];
+  /**
+   * The default frame: latitudes from 58° S to 80° N. A narrow map zooms out
+   * to keep at least 240° of longitude in view, but never so far that more
+   * than 75° S to 84° N shows; past that the Pacific is cropped.
+   */
+  const FRAME = { south: -58, north: 80, lon: 15, minLon: 240, pad: 12 };
+  const mercY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+  function frame(): { center: [number, number]; zoom: number } {
+    const w = Math.max(120, container.clientWidth - 2 * FRAME.pad);
+    const h = Math.max(120, container.clientHeight - 2 * FRAME.pad);
+    const fitLat = (s: number, n: number) => Math.log2((h * 2 * Math.PI) / (512 * (mercY(n) - mercY(s))));
+    const fitLon = Math.log2((w * 360) / (512 * FRAME.minLon));
+    const zoom = Math.max(fitLat(-75, 84), Math.min(fitLat(FRAME.south, FRAME.north), fitLon));
+    const lat = (Math.atan(Math.exp((mercY(FRAME.south) + mercY(FRAME.north)) / 2)) * 360) / Math.PI - 90;
+    return { center: [FRAME.lon, lat], zoom };
+  }
+  /** Until someone pans or zooms, the map keeps the default frame as its size changes. */
+  let userMoved = false;
 
   // No basemap: land comes from the biome boundaries, and the data layers
   // (PCA, traits, FD, AOA) arrive as PMTiles from the web store.
@@ -104,6 +120,14 @@
   let hoverBiome = $state('');
   let hoverEco = $state('');
   let menu = $state<{ rows: Row[]; x: number; y: number } | null>(null);
+  let menuEl = $state<HTMLDivElement | null>(null);
+  let note = $state('');
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  function flash(text: string) {
+    note = text;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => (note = ''), 2500);
+  }
 
   const fmtLL = (lon: number, lat: number) => title({ kind: 'cell', lon, lat });
   const cellAt = (lng: number, lat: number): Extract<Selection, { kind: 'cell' }> => ({
@@ -112,13 +136,14 @@
     lat: Math.round(lat * 1000) / 1000
   });
 
-  /** Select the cell at a place (on the preview build, only on land). */
-  async function pickAt(lng: number, lat: number) {
-    if (Math.abs(lat) > 85) return;
+  /** Select the cell at a place (on the preview build, only on land); false when nothing was selected. */
+  async function pickAt(lng: number, lat: number): Promise<boolean> {
+    if (Math.abs(lat) > 85) return false;
     const sel = cellAt(((lng + 540) % 360) - 180, lat);
-    if (source.preview && !(await regionAt('biome', sel.lon, sel.lat))) return;
+    if (source.preview && !(await regionAt('biome', sel.lon, sel.lat))) return false;
     select(sel);
     if (matchMedia('(max-width: 760px)').matches) ui.mtab = 'selection';
+    return true;
   }
 
   function onKey(e: KeyboardEvent) {
@@ -132,8 +157,7 @@
     const m = new MlMap({
       container,
       style: STYLE,
-      bounds: WORLD,
-      fitBoundsOptions: { padding: 12 },
+      ...frame(),
       attributionControl: false,
       renderWorldCopies: false,
       dragRotate: false,
@@ -145,11 +169,14 @@
     m.keyboard.disableRotation();
     map = m;
     m.on('load', () => {
-      m.fitBounds(WORLD, { padding: 12, duration: 0 });
+      if (!userMoved) m.jumpTo(frame());
       styled = true;
       addBiomes(m).then(() => addEcoregions(m));
     });
-    const ro = new ResizeObserver(() => m.resize());
+    const ro = new ResizeObserver(() => {
+      m.resize();
+      if (!userMoved) m.jumpTo(frame());
+    });
     ro.observe(container);
 
     m.on('click', (e: MapMouseEvent) => {
@@ -162,9 +189,23 @@
       const sel = cellAt(e.lngLat.wrap().lng, e.lngLat.lat);
       if (source.preview && !(await regionAt('biome', sel.lon, sel.lat))) return;
       const rows = await expand(sel);
-      menu = { rows, x: Math.min(e.point.x, container.clientWidth - 300), y: Math.min(e.point.y, container.clientHeight - 200) };
+      menu = { rows, x: e.point.x, y: e.point.y };
+      await tick();
+      // Keep the menu inside the map: flip it left or up when it would run past an edge.
+      if (!menu || !menuEl) return;
+      const w = menuEl.offsetWidth;
+      const h = menuEl.offsetHeight;
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      const x = e.point.x + w + 8 > cw ? e.point.x - w : e.point.x;
+      const y = e.point.y + h + 8 > ch ? e.point.y - h : e.point.y;
+      menu.x = Math.max(8, Math.min(x, cw - w - 8));
+      menu.y = Math.max(8, Math.min(y, ch - h - 8));
     });
-    m.on('movestart', () => (menu = null));
+    m.on('movestart', (e: { originalEvent?: Event }) => {
+      menu = null;
+      if (e.originalEvent) userMoved = true;
+    });
 
     // Hover is for mice; a tap also fires mouse events, which would leave a tooltip behind.
     let touch = false;
@@ -202,9 +243,12 @@
     m.getCanvas().addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       const c = m.getCenter();
-      pickAt(c.lng, c.lat);
+      pickAt(c.lng, c.lat).then((ok) => {
+        if (!ok) flash('No land at the map center. Pan to land, then press Enter.');
+      });
     });
     return () => {
+      clearTimeout(noteTimer);
       ro.disconnect();
       m.remove();
     };
@@ -325,9 +369,18 @@
     markers = items.map(([sel, ll, round]) => new Marker({ element: markEl(colorOf(sel), round) }).setLngLat(ll).addTo(m));
   });
 
-  const zoomIn = () => map?.zoomIn();
-  const zoomOut = () => map?.zoomOut();
-  const fit = () => map?.fitBounds(WORLD, { padding: 12, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 });
+  const zoomIn = () => {
+    userMoved = true;
+    map?.zoomIn();
+  };
+  const zoomOut = () => {
+    userMoved = true;
+    map?.zoomOut();
+  };
+  const fit = () => {
+    userMoved = false;
+    map?.easeTo({ ...frame(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 });
+  };
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -343,7 +396,7 @@
 {#if menu}
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <div class="scrim" onclick={() => (menu = null)} oncontextmenu={(e) => { e.preventDefault(); menu = null; }}></div>
-  <div class="menu" role="menu" style="left: {menu.x}px; top: {menu.y}px">
+  <div class="menu" role="menu" bind:this={menuEl} style="left: {menu.x}px; top: {menu.y}px">
     {#each menu.rows as r (r.role)}
       {@const pinned = pinIndex(r.sel) >= 0}
       <button type="button" role="menuitem" disabled={!pinned && view.pins.length >= MAX_PINS} onclick={() => { togglePin(r.sel); menu = null; }}>
@@ -355,6 +408,7 @@
     {#if view.pins.length >= MAX_PINS}<p class="full">Compare holds four. Remove one to add another.</p>{/if}
   </div>
 {/if}
+{#if note}<div class="note" role="status">{note}</div>{/if}
 {#if tip && !menu}
   <div class="tip" style="left: {tip.x + 14}px; top: {Math.max(8, tip.y - 52)}px">
     <div>{tip.name}</div>
@@ -374,6 +428,7 @@
   .tip { position: absolute; z-index: 5; pointer-events: none; background: #ffffff; box-shadow: 0 2px 8px rgba(16, 24, 32, 0.12); border: 1px solid var(--x-line-2); border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.4; max-width: 280px; color: var(--x-text); }
   .t2 { color: var(--x-text-2); }
   .scrim { position: absolute; inset: 0; z-index: 4; }
+  .note { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, 16px); pointer-events: none; background: #ffffff; border: 1px solid var(--x-line-2); border-radius: 6px; box-shadow: 0 2px 8px rgba(16, 24, 32, 0.12); padding: 8px 12px; font-size: 13px; color: var(--x-text); max-width: calc(100% - 32px); text-align: center; }
   .menu { position: absolute; z-index: 5; width: 288px; padding: 4px; background: #ffffff; border: 1px solid var(--x-line-2); border-radius: 6px; box-shadow: 0 2px 8px rgba(16, 24, 32, 0.12); display: flex; flex-direction: column; }
   .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 10px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 13px; text-align: left; cursor: pointer; color: var(--x-text); min-height: 34px; justify-content: center; }
   .menu button:hover:not(:disabled) { background: var(--x-panel-2); }
