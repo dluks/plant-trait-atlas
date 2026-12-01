@@ -29,25 +29,31 @@
   const INK = '#1a2229';
   // The land without Antarctica, framed for the first view and the fit button.
   /**
-   * The default frame: latitudes from 58° S to 75° N. A narrow map zooms out
-   * to keep at least 240° of longitude in view, but never so far that more
-   * than 75° S to 84° N would fit; past that the Pacific is cropped. The north
-   * edge stays at 75° N and any extra height goes to the south.
+   * The default frame. On a wide map it fits the longitudes of land, Alaska
+   * through New Zealand (168° W to 192° E), and latitudes 58° S to 80° N,
+   * whichever binds. On a phone it keeps at least 240° of longitude, never
+   * zooming out past 75° S to 84° N, and crops the Pacific. Either way the
+   * north edge sits at 80° N and any extra height goes to the south.
    */
-  const FRAME = { south: -58, north: 75, lon: 15, minLon: 240, pad: 12 };
+  const FRAME = { south: -58, north: 80, west: -168, east: 192, phoneLon: 15, phoneMinLon: 240, pad: 12 };
   const mercY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
   const latOf = (y: number) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90;
   function frame(): { center: [number, number]; zoom: number } {
     const w = Math.max(120, container.clientWidth - 2 * FRAME.pad);
     const h = Math.max(120, container.clientHeight - 2 * FRAME.pad);
     const fitLat = (s: number, n: number) => Math.log2((h * 2 * Math.PI) / (512 * (mercY(n) - mercY(s))));
-    const fitLon = Math.log2((w * 360) / (512 * FRAME.minLon));
-    const zoom = Math.max(fitLat(-75, 84), Math.min(fitLat(FRAME.south, FRAME.north), fitLon));
+    const fitLon = (deg: number) => Math.log2((w * 360) / (512 * deg));
+    const phone = matchMedia('(max-width: 760px)').matches;
+    const zoom = phone
+      ? Math.max(fitLat(-75, 84), Math.min(fitLat(FRAME.south, FRAME.north), fitLon(FRAME.phoneMinLon)))
+      : Math.min(fitLat(FRAME.south, FRAME.north), fitLon(FRAME.east - FRAME.west));
+    const lon = phone ? FRAME.phoneLon : (FRAME.west + FRAME.east) / 2;
     // Height of the whole map in Mercator units at this zoom; the top sits at the north edge.
     const span = (container.clientHeight * 2 * Math.PI) / (512 * 2 ** zoom);
     const top = mercY(FRAME.north) + (FRAME.pad * 2 * Math.PI) / (512 * 2 ** zoom);
-    return { center: [FRAME.lon, latOf(top - span / 2)], zoom };
+    return { center: [lon, latOf(top - span / 2)], zoom };
   }
+
   /** Until someone pans or zooms, the map keeps the default frame as its size changes. */
   let userMoved = false;
 
