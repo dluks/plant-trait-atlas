@@ -25,6 +25,21 @@
   let bandKey = $state('');
   let cellW = $state(0);
 
+  // Fade the group tabs at an edge that has more tabs past it.
+  let tabsEl = $state<HTMLDivElement | null>(null);
+  let more = $state({ l: false, r: false });
+  function edges() {
+    if (!tabsEl) return;
+    const { scrollLeft, scrollWidth, clientWidth } = tabsEl;
+    more = { l: scrollLeft > 2, r: scrollLeft + clientWidth < scrollWidth - 2 };
+  }
+  $effect(() => {
+    if (!tabsEl) return;
+    const ro = new ResizeObserver(edges);
+    ro.observe(tabsEl);
+    return () => ro.disconnect();
+  });
+
   // Opening the dock again whenever the first pin arrives.
   let had = view.pins.length > 0;
   $effect(() => {
@@ -54,8 +69,7 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <span class="chip" title="{ROLE_LABEL[roleOf(p)]}: {title(p)}" onmouseenter={() => (bandKey = selectionKey(p))} onmouseleave={() => (bandKey = '')}>
           <LineKey color={colorOf(p)} dash={dashOf(p)} />
-          <span class="ck">{ROLE_LABEL[roleOf(p)]}</span>
-          <span class="cl">{title(p)}</span>
+          <span class="ct"><span class="ck">{ROLE_LABEL[roleOf(p)]}</span> <span class="cl">{title(p)}</span></span>
           <button type="button" aria-label="Remove {title(p)}" onclick={() => unpin(i)}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </button>
@@ -75,10 +89,12 @@
     </button>
   </div>
   <div class="dock-body">
-    <div class="tabs" role="tablist" aria-label="Trait group">
-      {#each GROUPS as g (g)}
-        <button class="tab" role="tab" type="button" aria-selected={g === group} onclick={() => (group = g)}>{g.replace(' (woody plants only)', '')}</button>
-      {/each}
+    <div class="tabs-wrap" class:more-l={more.l} class:more-r={more.r}>
+      <div class="tabs" role="tablist" aria-label="Trait group" bind:this={tabsEl} onscroll={edges}>
+        {#each GROUPS as g (g)}
+          <button class="tab" role="tab" type="button" aria-selected={g === group} onclick={() => (group = g)}>{g.replace(' (woody plants only)', '')}</button>
+        {/each}
+      </div>
     </div>
     <div class="dock-grid" role="tabpanel">
       {#if !view.pins.length}
@@ -107,6 +123,7 @@
   .cnt.full { color: #9a5200; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; flex: 1 1 0; padding: 2px; }
   .chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 10px; border-radius: 16px; background: var(--x-panel-2); border: 1px solid var(--x-line-2); font-size: 13px; white-space: nowrap; max-width: 260px; flex: none; }
+  .ct { display: contents; }
   .cl { overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
   .ck { color: var(--x-text-3); }
   .chip button { width: 24px; height: 24px; border-radius: 12px; border: 0; background: transparent; color: var(--x-text-2); cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none; padding: 0; }
@@ -114,6 +131,11 @@
   .chip button svg { width: 14px; height: 14px; }
   .toggle svg { transition: transform 0.15s; }
   .tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--x-line); overflow-x: auto; scrollbar-width: none; flex: none; }
+  .tabs-wrap { position: relative; flex: none; background: var(--x-panel); }
+  .tabs-wrap::before, .tabs-wrap::after { content: ''; position: absolute; top: 0; bottom: 1px; width: 56px; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+  .tabs-wrap::before { left: 0; background: linear-gradient(to right, var(--x-panel) 25%, transparent); }
+  .tabs-wrap::after { right: 0; background: linear-gradient(to left, var(--x-panel) 25%, transparent); }
+  .tabs-wrap.more-l::before, .tabs-wrap.more-r::after { opacity: 1; }
   .tab { height: 38px; padding: 0 10px; border: 0; background: transparent; color: var(--x-text-2); cursor: pointer; font: inherit; font-size: 13px; font-weight: 500; border-bottom: 2px solid transparent; white-space: nowrap; }
   .tab:hover { color: var(--x-text); }
   .tab[aria-selected='true'] { color: var(--x-text); border-bottom-color: var(--x-accent); }
@@ -125,14 +147,18 @@
   .dock-empty { grid-column: 1 / -1; margin: 0; color: var(--x-text-2); }
   .dock-note { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--x-text-3); }
   @media (max-width: 760px) {
-    .dock-head { flex-wrap: wrap; padding: 12px 16px 8px; }
+    .dock-head { flex-wrap: wrap; flex: none; padding: 12px 16px 8px; }
     .chips { flex-basis: 100%; order: 3; }
-    .ck { display: none; }
-    .cl { max-width: 92px; }
-    .chip { gap: 6px; padding-left: 8px; }
+    /* Two chips a row, the kind above the name. */
+    .chip { gap: 6px; padding-left: 10px; height: auto; min-height: 40px; flex: 0 1 calc(50% - 3px); max-width: calc(50% - 3px); min-width: 0; border-radius: 8px; }
+    .ct { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; padding: 3px 0; }
+    .ck { font-size: 11px; }
+    .cl { max-width: none; }
     .toggle { display: none !important; }
     .x-dock.collapsed .dock-body, .x-dock.empty .dock-body { display: flex; }
-    .dock-body { height: auto; flex: 1; min-height: 0; }
-    .dock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* The whole sheet scrolls as one column; the group tabs stay in view. */
+    .dock-body { height: auto; flex: none; border-top: 0; }
+    .tabs-wrap { position: sticky; top: 0; z-index: 1; border-top: 1px solid var(--x-line); }
+    .dock-grid { overflow: visible; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>

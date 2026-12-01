@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Meta from '#lib/components/Meta.svelte';
   import { onMount } from 'svelte';
   import { DEFAULT_VIEW, restoreSlots, ui, view } from '#lib/app.svelte.ts';
   import CompareDock from '#lib/components/CompareDock.svelte';
@@ -65,13 +66,10 @@
   ];
 </script>
 
-<svelte:head>
-  <title>Explorer · Plant Trait Atlas</title>
-  <meta name="description" content="Explore global maps of plant trait distributions: biomes, ecoregions and single cells, compared trait by trait." />
-</svelte:head>
+<Meta title="Explorer · Plant Trait Atlas" description="Explore global maps of plant trait distributions: biomes, ecoregions and single cells, compared trait by trait." path="explore/" />
 
 <div class="x-scope x-view">
-  <div class="x-app" class:lc={leftClosed} class:rc={rightClosed} data-mtab={ui.mtab}>
+  <div class="x-app" class:lc={leftClosed} class:rc={rightClosed} class:picked={!!view.selection || view.pins.length > 0} data-mtab={ui.mtab}>
     <aside class="x-panel x-left" aria-label="Layers">
       <LayersPanel oncollapse={() => collapse('l', true)} />
     </aside>
@@ -79,6 +77,7 @@
     <div class="x-center">
       <div class="x-map">
         <MapView />
+        {#if !view.selection && !view.pins.length}<p class="m-hint">Tap the map to pick a place.</p>{/if}
         {#if leftClosed}
           <button class="reopen l" type="button" bind:this={reopenL} onclick={() => collapse('l', false)}>
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5l5 5-5 5" /></svg>Layers
@@ -134,6 +133,7 @@
   .reopen.l { left: 12px; }
   .reopen.r { right: 12px; }
   .m-tabs { display: none; }
+  .m-hint { display: none; }
 
   /* Shared panel parts. */
   .x-view :global(.p-head) { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--x-line); position: sticky; top: 0; background: var(--x-panel); z-index: 2; }
@@ -167,7 +167,10 @@
     .x-left, .x-right, .x-center > :global(.x-dock) { grid-area: sheet; border: 0; display: none !important; }
     .x-app[data-mtab='layers'] .x-left { display: flex !important; }
     .x-app[data-mtab='selection'] .x-right { display: block !important; }
-    .x-app[data-mtab='compare'] .x-center > :global(.x-dock) { display: flex !important; overflow: hidden; }
+    .x-app[data-mtab='compare'] .x-center > :global(.x-dock) { display: flex !important; overflow: auto; }
+    /* Once something is picked, the sheet gets more of the screen. */
+    .x-app.picked, .x-app.picked.lc, .x-app.picked.rc { grid-template-rows: minmax(0, 40%) auto minmax(0, 1fr); }
+    .m-hint { display: block; position: absolute; z-index: 2; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 16px; background: var(--x-panel); border: 1px solid var(--x-line-2); box-shadow: 0 1px 4px rgba(16, 24, 32, 0.1); font-size: 13px; color: var(--x-text); white-space: nowrap; pointer-events: none; }
     .m-tabs { grid-area: tabs; display: flex; background: var(--x-panel); border-top: 1px solid var(--x-line); border-bottom: 1px solid var(--x-line); position: relative; z-index: 3; padding: 0 8px; }
     .m-tabs .tab { flex: 1; height: 40px; border: 0; background: transparent; color: var(--x-text-2); cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; border-bottom: 2px solid transparent; }
     .m-tabs .tab[aria-selected='true'] { color: var(--x-text); border-bottom-color: var(--x-accent); }
