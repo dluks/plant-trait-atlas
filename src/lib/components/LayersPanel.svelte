@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DATA_URL, select, showTraitLayer, source, tiles, ui, unitOf, view } from '#lib/app.svelte.ts';
+  import { DATA_URL, selectAndShow, showTraitLayer, source, tiles, ui, unitOf, view } from '#lib/app.svelte.ts';
   import { tileLayerId } from '#lib/data/tiles.ts';
   import { BIOME_COLORS, BIOMES } from '#lib/data/biomes.ts';
   import { GROUPS, TRAITS } from '#lib/data/traits.ts';
@@ -80,7 +80,7 @@
             onmouseleave={() => (ui.legendBiome = '')}
             onfocus={() => (ui.legendBiome = id)}
             onblur={() => (ui.legendBiome = '')}
-            onclick={() => select({ kind: 'region', scheme: 'biome', id, name })}
+            onclick={() => selectAndShow({ kind: 'region', scheme: 'biome', id, name })}
             aria-label="Select {name}"
           ><span class="sw" style="background: {BIOME_COLORS[i]}"></span>{name}</button>
         </li>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { colorOf, dashOf, focusTrait, openTrait, pin, pinIndex, select, source, status, togglePin, ui, unitOf, view } from '#lib/app.svelte.ts';
+  import { colorOf, dashOf, focusTrait, openTrait, pin, pinIndex, select, selectAndShow, source, status, togglePin, ui, unitOf, view } from '#lib/app.svelte.ts';
   import { BIOMES } from '#lib/data/biomes.ts';
   import { summarise } from '#lib/data/histogram.ts';
   import type { RegionResult } from '#lib/data/source.ts';
@@ -97,7 +97,7 @@
   <div class="p-sec">
     <p class="empty">Click the map to pick a place.</p>
     <label class="small-label" for="bJump">Or choose a biome</label>
-    <select class="x-select" id="bJump" value="" onchange={(e) => { const id = e.currentTarget.value; if (id) select({ kind: 'region', scheme: 'biome', id, name: BIOMES[Number(id) - 1] }); }}>
+    <select class="x-select" id="bJump" value="" onchange={(e) => { const id = e.currentTarget.value; if (id) selectAndShow({ kind: 'region', scheme: 'biome', id, name: BIOMES[Number(id) - 1] }); }}>
       <option value="">Select a biome</option>
       {#each BIOMES as name, i (name)}<option value={String(i + 1)}>{name}</option>{/each}
     </select>
@@ -262,9 +262,10 @@
   .grp h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--x-text-2); }
   .grp-note { margin: -4px 0 8px; font-size: 12px; color: var(--x-text-3); }
   .minis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .mini { min-width: 0; overflow: hidden; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 6px 6px 2px; cursor: pointer; text-align: left; color: var(--x-text); font: inherit; }
+  /* Titles may take two lines; the charts of a row stay level at the bottom. */
+  .mini { min-width: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 6px 6px 2px; cursor: pointer; text-align: left; color: var(--x-text); font: inherit; }
   .mini:hover { background: var(--x-panel-2); }
   .mini[aria-pressed='true'] { border-color: var(--x-line-2); background: var(--x-panel-2); }
-  .mt { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .mt { font-size: 12px; font-weight: 500; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .mu { color: var(--x-text-3); font-weight: 400; }
 </style>

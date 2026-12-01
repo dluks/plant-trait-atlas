@@ -124,6 +124,13 @@ export function regions(scheme: RegionScheme): Promise<Indexed | null> {
   })());
 }
 
+/** A region's bounding box as [west, south, east, north], or null when it is unknown. */
+export async function boundsOf(scheme: RegionScheme, id: string): Promise<[number, number, number, number] | null> {
+  const r = await regions(scheme);
+  const f = r?.byId.get(id);
+  return r && f ? r.boxes[r.data.features.indexOf(f)] : null;
+}
+
 /** The region of a scheme that contains a point, if any. */
 export async function regionAt(scheme: RegionScheme, lon: number, lat: number): Promise<RegionFeature | null> {
   const r = await regions(scheme);

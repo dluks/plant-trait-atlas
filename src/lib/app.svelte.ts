@@ -36,7 +36,9 @@ export const ui = $state({
   /** phone layout: which sheet shows under the map */
   mtab: 'layers' as 'layers' | 'selection' | 'compare',
   /** the selection as the panel lists it: a cell with its ecoregion and biome, and so on */
-  rows: [] as { role: Role; sel: Selection }[]
+  rows: [] as { role: Role; sel: Selection }[],
+  /** bumped when a region is chosen from a list, so the map moves to show it */
+  reveal: 0
 });
 
 /**
@@ -65,6 +67,12 @@ export const focusTrait = () => view.openTrait ?? view.layerTrait;
 
 export function select(sel: Selection | null) {
   view.selection = sel;
+}
+
+/** Select a region chosen from a list (not on the map) and bring it into view. */
+export function selectAndShow(sel: Selection) {
+  view.selection = sel;
+  ui.reveal++;
 }
 
 // Each pin's color slot, by selection key. Kept apart from the URL: a link

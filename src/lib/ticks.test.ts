@@ -45,4 +45,14 @@ describe('axis ticks', () => {
     expect(edgeScale(Array.from({ length: 21 }, (_, i) => 10 ** (-1 + i / 10)))).toBe('log');
     expect(edgeScale(Array.from({ length: 21 }, (_, i) => (i + 1) ** 3))).toBe('other');
   });
+
+  it('labels negative pressures (P50 in MPa) with negative round values in order', () => {
+    const edges = Array.from({ length: 21 }, (_, i) => -13.17 + 12.69 * (i / 20) ** 0.8);
+    const t = traitTicks(edges, 300, 5);
+    expect(t.length).toBeGreaterThanOrEqual(3);
+    expect(t.every((x) => x.value < 0)).toBe(true);
+    for (let i = 1; i < t.length; i++) expect(t[i].value).toBeGreaterThan(t[i - 1].value);
+    expect(fmtTick(-5)).toBe('−5');
+    expect(edgeScale(edges)).toBe('other');
+  });
 });

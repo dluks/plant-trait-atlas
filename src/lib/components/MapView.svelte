@@ -13,13 +13,13 @@
   // Bundle MapLibre's worker (and the shared chunk it imports) as one ES module file.
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
   import 'maplibre-gl/dist/maplibre-gl.css';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { Protocol } from 'pmtiles';
   import { colorOf, DATA_URL, pinIndex, select, source, tiles, togglePin, ui, view } from '#lib/app.svelte.ts';
   import { tileLayerId } from '#lib/data/tiles.ts';
   import type { RegionScheme } from '#lib/data/source.ts';
   import { expand, title, type Row } from '#lib/load.ts';
-  import { anchorOf, biomeName, regionAt, regions } from '#lib/regions.svelte.ts';
+  import { anchorOf, biomeName, boundsOf, regionAt, regions } from '#lib/regions.svelte.ts';
   import { isRegionLayer, MAX_PINS, ROLE_LABEL, selectionKey, type Selection } from '#lib/selection.ts';
 
   let container: HTMLDivElement;
@@ -29,20 +29,24 @@
   const INK = '#1a2229';
   // The land without Antarctica, framed for the first view and the fit button.
   /**
-   * The default frame: latitudes from 58° S to 80° N. A narrow map zooms out
+   * The default frame: latitudes from 58° S to 75° N. A narrow map zooms out
    * to keep at least 240° of longitude in view, but never so far that more
-   * than 75° S to 84° N shows; past that the Pacific is cropped.
+   * than 75° S to 84° N would fit; past that the Pacific is cropped. The north
+   * edge stays at 75° N and any extra height goes to the south.
    */
-  const FRAME = { south: -58, north: 80, lon: 15, minLon: 240, pad: 12 };
+  const FRAME = { south: -58, north: 75, lon: 15, minLon: 240, pad: 12 };
   const mercY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+  const latOf = (y: number) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90;
   function frame(): { center: [number, number]; zoom: number } {
     const w = Math.max(120, container.clientWidth - 2 * FRAME.pad);
     const h = Math.max(120, container.clientHeight - 2 * FRAME.pad);
     const fitLat = (s: number, n: number) => Math.log2((h * 2 * Math.PI) / (512 * (mercY(n) - mercY(s))));
     const fitLon = Math.log2((w * 360) / (512 * FRAME.minLon));
     const zoom = Math.max(fitLat(-75, 84), Math.min(fitLat(FRAME.south, FRAME.north), fitLon));
-    const lat = (Math.atan(Math.exp((mercY(FRAME.south) + mercY(FRAME.north)) / 2)) * 360) / Math.PI - 90;
-    return { center: [FRAME.lon, lat], zoom };
+    // Height of the whole map in Mercator units at this zoom; the top sits at the north edge.
+    const span = (container.clientHeight * 2 * Math.PI) / (512 * 2 ** zoom);
+    const top = mercY(FRAME.north) + (FRAME.pad * 2 * Math.PI) / (512 * 2 ** zoom);
+    return { center: [FRAME.lon, latOf(top - span / 2)], zoom };
   }
   /** Until someone pans or zooms, the map keeps the default frame as its size changes. */
   let userMoved = false;
@@ -79,11 +83,11 @@
     });
     m.addLayer({
       id: 'biome-mark-halo', type: 'line', source: 'biome', filter: NONE, layout: { 'line-join': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-opacity': 0.7 }
+      paint: { 'line-color': '#ffffff', 'line-width': 3.5, 'line-opacity': 0.75 }
     });
     m.addLayer({
       id: 'biome-mark-line', type: 'line', source: 'biome', filter: NONE, layout: { 'line-join': 'round' },
-      paint: { 'line-color': INK, 'line-width': 1, 'line-opacity': 0.85 }
+      paint: { 'line-color': INK, 'line-width': 1.4, 'line-opacity': 0.9 }
     });
     loaded.biome = true;
   }
@@ -121,13 +125,20 @@
   let hoverEco = $state('');
   let menu = $state<{ rows: Row[]; x: number; y: number } | null>(null);
   let menuEl = $state<HTMLDivElement | null>(null);
-  let note = $state('');
+  /** A brief message on the map: at a clicked point, or at the center. */
+  let note = $state<{ text: string; x: number; y: number } | null>(null);
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
-  function flash(text: string) {
-    note = text;
+  function flash(text: string, at?: { x: number; y: number }) {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    const x = at ? Math.max(130, Math.min(w - 130, at.x)) : w / 2;
+    const y = at ? Math.min(h - 60, at.y + 14) : h / 2 + 16;
+    note = { text, x, y };
     clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => (note = ''), 2500);
+    noteTimer = setTimeout(() => (note = null), 2500);
   }
+  // After a click the tooltip stays hidden until the pointer moves on.
+  let tipHold: { x: number; y: number } | null = null;
 
   const fmtLL = (lon: number, lat: number) => title({ kind: 'cell', lon, lat });
   const cellAt = (lng: number, lat: number): Extract<Selection, { kind: 'cell' }> => ({
@@ -181,13 +192,18 @@
 
     m.on('click', (e: MapMouseEvent) => {
       menu = null;
-      pickAt(e.lngLat.lng, e.lngLat.lat);
+      tip = null;
+      tipHold = { x: e.point.x, y: e.point.y };
+      pickAt(e.lngLat.lng, e.lngLat.lat).then((ok) => {
+        if (!ok) flash('No land here.', e.point);
+      });
     });
     // Right click: a small menu to pin the cell, its ecoregion or its biome.
     m.on('contextmenu', async (e: MapMouseEvent) => {
       e.originalEvent.preventDefault();
       const sel = cellAt(e.lngLat.wrap().lng, e.lngLat.lat);
-      if (source.preview && !(await regionAt('biome', sel.lon, sel.lat))) return;
+      tip = null;
+      if (source.preview && !(await regionAt('biome', sel.lon, sel.lat))) return flash('No land here.', e.point);
       const rows = await expand(sel);
       menu = { rows, x: e.point.x, y: e.point.y };
       await tick();
@@ -220,6 +236,10 @@
       }
       const ll = e.lngLat.wrap();
       coords = fmtLL(ll.lng, ll.lat);
+      if (tipHold) {
+        if (Math.hypot(e.point.x - tipHold.x, e.point.y - tipHold.y) < 6) return;
+        tipHold = null;
+      }
       if (view.layer === 'biome') {
         hoverEco = '';
         const f = loaded.biome ? m.queryRenderedFeatures(e.point, { layers: ['biome-fill'] })[0] : undefined;
@@ -331,6 +351,21 @@
     );
   });
 
+  // A region chosen from a list: fit the map to it, unless it spans the world.
+  $effect(() => {
+    if (!ui.reveal || !map) return;
+    const m = map;
+    const s = untrack(() => view.selection);
+    if (s?.kind !== 'region') return;
+    boundsOf(s.scheme, s.id).then((b) => {
+      if (!b || untrack(() => view.selection) !== s) return;
+      const quick = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600;
+      userMoved = true;
+      if (b[2] - b[0] > 300) m.easeTo({ ...frame(), duration: quick });
+      else m.fitBounds(b, { padding: 48, maxZoom: 5, duration: quick });
+    });
+  });
+
   // Where each pinned region's dot sits, worked out once per pin.
   const anchors: Record<string, [number, number] | null> = $state({});
   $effect(() => {
@@ -408,7 +443,7 @@
     {#if view.pins.length >= MAX_PINS}<p class="full">Compare holds four. Remove one to add another.</p>{/if}
   </div>
 {/if}
-{#if note}<div class="note" role="status">{note}</div>{/if}
+{#if note}<div class="note" role="status" style="left: {note.x}px; top: {note.y}px">{note.text}</div>{/if}
 {#if tip && !menu}
   <div class="tip" style="left: {tip.x + 14}px; top: {Math.max(8, tip.y - 52)}px">
     <div>{tip.name}</div>
@@ -428,7 +463,7 @@
   .tip { position: absolute; z-index: 5; pointer-events: none; background: #ffffff; box-shadow: 0 2px 8px rgba(16, 24, 32, 0.12); border: 1px solid var(--x-line-2); border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.4; max-width: 280px; color: var(--x-text); }
   .t2 { color: var(--x-text-2); }
   .scrim { position: absolute; inset: 0; z-index: 4; }
-  .note { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, 16px); pointer-events: none; background: #ffffff; border: 1px solid var(--x-line-2); border-radius: 6px; box-shadow: 0 2px 8px rgba(16, 24, 32, 0.12); padding: 8px 12px; font-size: 13px; color: var(--x-text); max-width: calc(100% - 32px); text-align: center; }
+  .note { position: absolute; z-index: 5; transform: translateX(-50%); pointer-events: none; background: #ffffff; border: 1px solid var(--x-line-2); border-radius: 6px; box-shadow: 0 2px 8px rgba(16, 24, 32, 0.12); padding: 8px 12px; font-size: 13px; color: var(--x-text); max-width: calc(100% - 32px); text-align: center; }
   .menu { position: absolute; z-index: 5; width: 288px; padding: 4px; background: #ffffff; border: 1px solid var(--x-line-2); border-radius: 6px; box-shadow: 0 2px 8px rgba(16, 24, 32, 0.12); display: flex; flex-direction: column; }
   .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 10px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 13px; text-align: left; cursor: pointer; color: var(--x-text); min-height: 34px; justify-content: center; }
   .menu button:hover:not(:disabled) { background: var(--x-panel-2); }
