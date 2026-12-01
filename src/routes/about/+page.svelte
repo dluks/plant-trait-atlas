@@ -22,7 +22,7 @@
     </div>
     <div class="data-block">
       <h2>Related work</h2>
-      <p>Global trait maps compared in the paper, and related work.</p>
+      <p>Global trait maps compared in Lusk et al. (2026), and related work.</p>
       <ul class="refs">
         <li>Moreno-Martínez et al. (2026). <a href="https://doi.org/10.1038/s41467-026-72111-6">Leveraging remote sensing and crowd-sourced biodiversity data for enhanced plant functional trait mapping</a>. Nature Communications.</li>
         <li>Moreno-Martínez et al. (2018). <a href="https://doi.org/10.1016/j.rse.2018.09.006">A methodology to derive global maps of leaf traits using remote sensing and climate data</a>. Remote Sensing of Environment.</li>

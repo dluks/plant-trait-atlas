@@ -58,13 +58,7 @@
       </div>
       <button class="linkbtn" type="button" aria-expanded={full} aria-controls="absMore" onclick={() => (full = !full)}>{full ? 'Show less' : 'Read the full abstract'}</button>
 
-      <div class="callout">
-        <div>
-          <h2>Explore the maps</h2>
-          <p>Compare a 10 km cell with its ecoregion and biome, trait by trait.</p>
-        </div>
-        <a class="btn primary" href={resolve('explore/')}>Open the Explorer</a>
-      </div>
+      <p class="explore-line"><a href={resolve('explore/')}>Open the Explorer</a> to compare a 10 km cell with its ecoregion and biome, trait by trait.</p>
 
       <p class="also">Also from this project: <a href={resolve('studies/trait-maps-2026/')}>Global plant trait maps, published in Nature Communications (2026)</a></p>
     </article>

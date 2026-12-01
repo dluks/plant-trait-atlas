@@ -50,7 +50,8 @@ Pages base path applies):
 
 - `/`: the study page ("Beyond the mean"), with the AGU 2026 poster details and abstract.
 - `/studies/`: both studies; `/studies/trait-maps-2026/`: the published Paper 1 page.
-  Its figure is Fig. 3 of the paper (CC BY 4.0), resized to WebP in `static/figures/`.
+  Its figure is cropped from Fig. 3 of the paper (CC BY 4.0) and links to the
+  whole figure; both are WebP in `static/figures/`.
 - `/data/`, `/about/`: data access and status; project, team and related work.
 - `/explore/`: the explorer. It keeps one light theme; the reading pages follow
   the system color scheme and the theme toggle (`src/app.css` holds the tokens).
@@ -60,8 +61,9 @@ Code:
 
 - `src/routes/+layout.svelte`: top navigation, theme toggle and footer.
 - `src/lib/components/Meta.svelte`: each page's title, description and link
-  preview tags. Previews use `static/og.png` (1200 by 630) and absolute URLs on
-  the Pages address; set `VITE_SITE_URL` if the site moves.
+  preview tags, and the canonical link. Previews use `static/og.png` (1200 by
+  630). Absolute URLs are built on `VITE_SITE_URL` (default: the Pages address),
+  so set it when the site moves to its own domain.
 - `src/lib/data/grid.ts`: lon/lat to EPSG:6933 and the cell index, tested
   against PROJ.
 - `src/lib/data/source.ts`: the `DataSource` interface (cell, region, bin edges,

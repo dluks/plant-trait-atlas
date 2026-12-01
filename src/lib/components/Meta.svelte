@@ -6,12 +6,13 @@
    */
   let { title, description, path = '' }: { title: string; description: string; path?: string } = $props();
 
-  const SITE = ((import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://dluks.github.io/plant-trait-atlas').replace(/\/$/, '');
+  const SITE = ((import.meta.env.VITE_SITE_URL as string | undefined) || 'https://dluks.github.io/plant-trait-atlas').replace(/\/$/, '');
 </script>
 
 <svelte:head>
   <title>{title}</title>
   <meta name="description" content={description} />
+  <link rel="canonical" href="{SITE}/{path}" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Plant Trait Atlas" />
   <meta property="og:title" content={title} />

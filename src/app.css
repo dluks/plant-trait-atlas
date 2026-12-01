@@ -89,9 +89,8 @@ p { margin: 0 0 16px; }
 .rail li { margin: 0 0 6px; }
 .figcap { font-size: 14px; color: var(--text-2); margin: 12px 0 0; max-width: 640px; }
 .abstract-title { font-size: 18px; font-weight: 600; margin: 0 0 16px; line-height: 1.45; }
-.callout { margin: 48px 0 0; padding: 24px; background: var(--bg-2); border-radius: 8px; display: flex; gap: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.callout h2 { margin: 0 0 4px; font-size: 18px; }
-.callout p { margin: 0; color: var(--text-2); font-size: 15px; }
+.explore-line { margin: 40px 0 0; font-size: 17px; }
+.explore-line a { font-weight: 500; }
 .also { margin: 32px 0 0; padding: 16px 0 0; border-top: 1px solid var(--rule); font-size: 15px; color: var(--text-2); }
 .page-head { max-width: 760px; margin: 0 0 32px; }
 .narrow { max-width: 860px; }
@@ -113,7 +112,6 @@ p { margin: 0 0 16px; }
   .authors { font-size: 15px; }
   .kv { grid-template-columns: 1fr; gap: 0; }
   .kv dd { margin-bottom: 8px; }
-  .callout { padding: 20px; }
 }
 @media (max-width: 560px) {
   [id] { scroll-margin-top: 112px; }
