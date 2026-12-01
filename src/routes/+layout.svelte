@@ -1,0 +1,124 @@
+<script lang="ts">
+  import '../app.css';
+  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
+  import type { Snippet } from 'svelte';
+
+  let { children }: { children: Snippet } = $props();
+
+  const route = $derived(page.route.id ?? '');
+  const isExplore = $derived(route === '/explore');
+  const section = $derived(route.startsWith('/studies') ? 'studies' : route.slice(1));
+  const NAV = [
+    ['explore', 'Explorer', resolve('explore/')],
+    ['studies', 'Studies', resolve('studies/')],
+    ['data', 'Data', resolve('data/')],
+    ['about', 'About', resolve('about/')]
+  ] as const;
+
+  $effect(() => {
+    document.documentElement.classList.toggle('is-explore', isExplore);
+  });
+
+  function toggleTheme() {
+    const root = document.documentElement;
+    const dark = (root.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+    root.dataset.theme = dark ? 'light' : 'dark';
+    try {
+      localStorage.setItem('pta-theme', root.dataset.theme);
+    } catch {
+      // Private windows may refuse storage; the choice then lasts for this page.
+    }
+  }
+
+  function skip(e: MouseEvent) {
+    e.preventDefault();
+    const t = document.querySelector<HTMLElement>('main h1') ?? document.querySelector<HTMLElement>('.x-map canvas') ?? document.querySelector('main');
+    if (!t) return;
+    if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
+    t.focus();
+  }
+</script>
+
+<div class="shell" class:explore={isExplore}>
+  <a class="skip" href="#main" onclick={skip}>Skip to content</a>
+  <header class="topbar">
+    <div class="tb-inner">
+      <a class="brand" href={resolve('/')}>Plant Trait Atlas</a>
+      <nav class="nav" aria-label="Main">
+        {#each NAV as [id, name, href] (id)}
+          <a {href} aria-current={section === id ? 'page' : undefined}>{name}</a>
+        {/each}
+      </nav>
+      {#if !isExplore}
+        <div class="tb-right">
+          <button class="icon-btn" type="button" aria-label="Switch color theme" onclick={toggleTheme}>
+            <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
+            <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+          </button>
+        </div>
+      {/if}
+    </div>
+  </header>
+
+  <main id="main">
+    {@render children()}
+  </main>
+
+  {#if !isExplore}
+    <footer class="footer">
+      <div class="wrap">
+        <p>planttraits.earth · PANOPS (DFG project 504978936) · Chair of Sensor-based Geoinformatics (geosense), University of Freiburg</p>
+        <p>Occurrences: GBIF · Plots: sPlot · Traits: TRY</p>
+      </div>
+    </footer>
+  {/if}
+</div>
+
+<style>
+  .skip { position: absolute; left: 8px; top: -48px; z-index: 100; background: var(--accent); color: var(--accent-ink); padding: 8px 12px; border-radius: 6px; font-weight: 500; text-decoration: none; }
+  .skip:focus { top: 8px; color: var(--accent-ink); }
+  .topbar { position: sticky; top: 0; z-index: 50; background: var(--bg); border-bottom: 1px solid var(--rule); }
+  .tb-inner { max-width: 1200px; margin: 0 auto; height: 56px; display: flex; align-items: center; gap: 32px; padding: 0 var(--gutter-r) 0 var(--gutter); }
+  .brand { font-weight: 600; font-size: 17px; color: var(--text); text-decoration: none; letter-spacing: -0.01em; white-space: nowrap; }
+  .brand:hover { color: var(--text); }
+  .nav { display: flex; gap: 4px; height: 100%; }
+  .nav a { display: flex; align-items: center; padding: 0 12px; color: var(--text-2); text-decoration: none; font-size: 15px; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .nav a:hover { color: var(--text); }
+  .nav a[aria-current='page'] { color: var(--text); border-bottom-color: var(--accent); }
+  .tb-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--text-2); cursor: pointer; padding: 0; }
+  .icon-btn:hover { background: var(--bg-3); color: var(--text); }
+  .icon-btn svg { width: 18px; height: 18px; }
+  .ico-sun { display: none; }
+  :global(:root[data-theme='dark']) .ico-sun { display: block; }
+  :global(:root[data-theme='dark']) .ico-moon { display: none; }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .ico-sun { display: block; }
+    :global(:root:not([data-theme='light'])) .ico-moon { display: none; }
+  }
+  main { outline: none; }
+
+  /* The explorer: light chrome in both schemes, and the app fills the window. */
+  .shell.explore { height: 100dvh; display: flex; flex-direction: column; }
+  .shell.explore main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .shell.explore .topbar { position: static; background: #ffffff; border-bottom-color: #e2e6e9; }
+  .shell.explore .tb-inner { max-width: none; }
+  .shell.explore .brand { color: #1a2229; }
+  .shell.explore .nav a { color: #47525c; }
+  .shell.explore .nav a:hover, .shell.explore .nav a[aria-current='page'] { color: #1a2229; }
+  .shell.explore .nav a[aria-current='page'] { border-bottom-color: #23598c; }
+  .shell.explore :global(:focus-visible) { outline-color: #23598c; }
+
+  .footer { border-top: 1px solid var(--rule); padding: 24px 0 40px; font-size: 13px; color: var(--text-2); }
+  .footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 32px; justify-content: space-between; }
+  .footer p { margin: 0; }
+
+  @media (max-width: 560px) {
+    .tb-inner { height: auto; flex-wrap: wrap; gap: 0; padding-top: 8px; }
+    .brand { order: 1; line-height: 40px; }
+    .tb-right { order: 2; }
+    .nav { order: 3; flex-basis: 100%; height: 40px; margin: 0 -12px; }
+    .nav a { padding: 0 12px; font-size: 15px; }
+  }
+</style>
