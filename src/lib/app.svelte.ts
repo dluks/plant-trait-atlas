@@ -6,6 +6,7 @@ import { TRAITS } from './data/traits';
 import {
   DEFAULT_LAYER,
   MAX_PINS,
+  NEUTRAL_COLOR,
   ROLE_SLOT,
   roleOf,
   sameSelection,
@@ -92,8 +93,11 @@ export const pinIndex = (sel: Selection) => view.pins.findIndex((p) => sameSelec
 
 export function pin(sel: Selection) {
   if (pinIndex(sel) >= 0 || view.pins.length >= MAX_PINS) return;
+  // Keep the color the selection already shows, so pinning never recolors it.
+  const shown = slotOf(sel);
   view.pins.push(sel);
-  assignSlot(sel);
+  if (shown === null) assignSlot(sel);
+  else slots[selectionKey(sel)] = shown;
 }
 
 export function unpin(i: number) {
@@ -112,13 +116,39 @@ export function clearPins() {
   for (const k of Object.keys(slots)) delete slots[k];
 }
 
-/** A selection's color slot: its pin's slot, else the slot of its kind. */
-export function slotOf(sel: Selection): number {
-  const s = pinIndex(sel) >= 0 ? slots[selectionKey(sel)] : undefined;
-  return s ?? ROLE_SLOT[roleOf(sel)];
+/**
+ * A selection's color slot, or null for neutral gray. A pin keeps its slot.
+ * An unpinned selection never wears a color a pin holds: it takes the slot of
+ * its kind when that is free, else the lowest free slot, with the unpinned
+ * rows claiming slots in panel order. With all four slots pinned it is gray,
+ * told apart by the dash of its kind.
+ */
+export function slotOf(sel: Selection): number | null {
+  if (pinIndex(sel) >= 0) return slots[selectionKey(sel)] ?? ROLE_SLOT[roleOf(sel)];
+  const taken = new Set(view.pins.map((p) => slots[selectionKey(p)]));
+  const claim = (s: Selection) => {
+    let slot: number | null = ROLE_SLOT[roleOf(s)];
+    if (taken.has(slot)) slot = SERIES.findIndex((_, i) => !taken.has(i));
+    if (slot === -1) return null;
+    taken.add(slot);
+    return slot;
+  };
+  for (const r of ui.rows) {
+    if (pinIndex(r.sel) >= 0) continue;
+    const slot = claim(r.sel);
+    if (sameSelection(r.sel, sel)) return slot;
+  }
+  return claim(sel);
 }
-export const colorOf = (sel: Selection) => SERIES[slotOf(sel)];
-export const dashOf = (sel: Selection) => SERIES_DASH[slotOf(sel)];
+const NEUTRAL_DASH: Record<Role, string | null> = { cell: null, ecoregion: '6 3', biome: '10 3 2 3' };
+export function colorOf(sel: Selection) {
+  const slot = slotOf(sel);
+  return slot === null ? NEUTRAL_COLOR : SERIES[slot];
+}
+export function dashOf(sel: Selection) {
+  const slot = slotOf(sel);
+  return slot === null ? NEUTRAL_DASH[roleOf(sel)] : SERIES_DASH[slot];
+}
 
 /** Choose the trait shown large in the selection panel. */
 export function openTrait(id: string | null) {

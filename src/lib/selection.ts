@@ -35,6 +35,8 @@ export const SERIES = ['#1a2229', '#d55e00', '#0072b2', '#cc79a7'];
 export const SERIES_DASH = [null, null, null, '5 3'];
 /** The dashed gray of the global reference distribution. */
 export const GLOBAL_COLOR = '#8a949d';
+/** an unpinned selection while all four colors are pinned */
+export const NEUTRAL_COLOR = '#5f6a74';
 
 export type Role = 'cell' | 'ecoregion' | 'biome';
 export const ROLE_SLOT: Record<Role, number> = { cell: 0, ecoregion: 1, biome: 2 };
