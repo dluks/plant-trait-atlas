@@ -34,9 +34,10 @@ The explorer reads the web store written by the `web_atlas_10km` stage of
 trait-distributions (`pipeline/products/web_atlas_10km`) from object storage:
 `meta.json`, `global.json`, `regions/<biome|ecoregion>/<id>.json` and the Zarr
 v3 store `cells.zarr` (read with zarrita over HTTP range requests). Its base URL
-comes from `VITE_DATA_URL` at build time; the deploy workflow takes it from the
-repository variable `DATA_URL`. Without it the site runs on synthetic
-histograms.
+comes from `VITE_DATA_URL` at build time. The deploy workflow points it at the
+public bwSFS bucket, `https://s3.bwsfs.uni-freiburg.de/plant-trait-atlas/10km`
+(tenant `frct-plant-traits`, region `fr-repl`); a repository variable `DATA_URL`
+overrides that. A local build without it runs on synthetic histograms.
 
 `test/fixtures/atlas/` is a synthetic store in the same layout
 (`scripts/make_test_store.py`, needs `zarr>=3`), which the tests serve over
