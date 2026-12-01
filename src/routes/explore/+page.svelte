@@ -122,7 +122,8 @@
   .x-app.rc { grid-template-columns: 280px minmax(0, 1fr) 0; }
   .x-app.lc.rc { grid-template-columns: 0 minmax(0, 1fr) 0; }
   .x-app.lc .x-left, .x-app.rc .x-right { display: none; }
-  .x-panel { background: var(--x-panel); min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #cdd3d8 transparent; }
+  /* position: relative keeps absolutely positioned children (screen-reader text) inside the scroller. */
+  .x-panel { position: relative; background: var(--x-panel); min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #cdd3d8 transparent; }
   .x-left { grid-column: 1; grid-row: 1; border-right: 1px solid var(--x-line); display: flex; flex-direction: column; min-width: 0; }
   .x-right { grid-column: 3; grid-row: 1; border-left: 1px solid var(--x-line); min-width: 0; }
   .x-center { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }

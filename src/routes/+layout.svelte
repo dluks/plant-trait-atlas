@@ -98,9 +98,13 @@
     :global(:root:not([data-theme='light'])) .ico-moon { display: none; }
   }
   main { outline: none; }
+  /* Reading pages: the footer sits at the window bottom on short pages. */
+  .shell { min-height: 100dvh; display: flex; flex-direction: column; }
+  .shell main { flex: 1 0 auto; }
 
   /* The explorer: light chrome in both schemes, and the app fills the window. */
-  .shell.explore { height: 100dvh; display: flex; flex-direction: column; }
+  /* The app is exactly one window tall; nothing inside may extend the page. */
+  .shell.explore { height: 100dvh; display: flex; flex-direction: column; overflow: clip; }
   .shell.explore main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .shell.explore .topbar { position: static; background: #ffffff; border-bottom-color: #e2e6e9; }
   .shell.explore .tb-inner { max-width: none; }

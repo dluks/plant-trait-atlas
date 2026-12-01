@@ -113,7 +113,7 @@
 </section>
 
 <style>
-  .x-dock { border-top: 1px solid var(--x-line); background: var(--x-panel); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .x-dock { position: relative; border-top: 1px solid var(--x-line); background: var(--x-panel); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .x-dock.empty .dock-body, .x-dock.collapsed .dock-body { display: none; }
   .dock-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; min-height: 52px; min-width: 0; }
   .dock-head > h2, .dock-head > .cnt, .dock-head > :global(.x-btn), .dock-head > :global(.x-btn-icon) { align-self: flex-start; margin-top: 4px; }
@@ -141,8 +141,9 @@
   .tab[aria-selected='true'] { color: var(--x-text); border-bottom-color: var(--x-accent); }
   .dock-body { height: 268px; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--x-line); }
   .dock-grid { flex: 1; overflow: auto; padding: 12px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px 16px; align-content: start; scrollbar-width: thin; scrollbar-color: #cdd3d8 transparent; }
-  .dm { min-width: 0; }
-  .mt { font-size: 12px; font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Titles may take two lines; the charts of a row stay level at the bottom. */
+  .dm { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; }
+  .mt { font-size: 12px; font-weight: 500; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .mu { color: var(--x-text-3); font-weight: 400; }
   .dock-empty { grid-column: 1 / -1; margin: 0; color: var(--x-text-2); }
   .dock-note { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--x-text-3); }
