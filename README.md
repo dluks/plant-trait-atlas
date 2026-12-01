@@ -50,27 +50,33 @@ Pages base path applies):
 
 - `/`: the study page ("Beyond the mean"), with the AGU 2026 poster details and abstract.
 - `/studies/`: both studies; `/studies/trait-maps-2026/`: the published Paper 1 page.
-  Its illustration, `map.svg`, is drawn at build time from the biome boundaries.
+  Its figure is Fig. 3 of the paper (CC BY 4.0), resized to WebP in `static/figures/`.
 - `/data/`, `/about/`: data access and status; project, team and related work.
 - `/explore/`: the explorer. It keeps one light theme; the reading pages follow
   the system color scheme and the theme toggle (`src/app.css` holds the tokens).
+- `src/routes/+error.svelte`: the not-found page (served as `404.html`).
 
 Code:
 
 - `src/routes/+layout.svelte`: top navigation, theme toggle and footer.
+- `src/lib/components/Meta.svelte`: each page's title, description and link
+  preview tags. Previews use `static/og.png` (1200 by 630) and absolute URLs on
+  the Pages address; set `VITE_SITE_URL` if the site moves.
 - `src/lib/data/grid.ts`: lon/lat to EPSG:6933 and the cell index, tested
   against PROJ.
 - `src/lib/data/source.ts`: the `DataSource` interface (cell, region, bin edges,
   units, global reference). `atlas.ts` reads the web store; `mock.ts` is the
   synthetic preview.
 - `src/lib/selection.ts`: view state and its URL encoding (shareable links),
-  and the series colors of a cell, ecoregion and biome.
+  and the series colors of a cell, ecoregion and biome. An unpinned selection
+  never wears a color a pin holds (rule in `slotOf`, `app.svelte.ts`).
 - `src/lib/app.svelte.ts`: the shared state (view, pins and their colors, data source).
 - `src/lib/regions.svelte.ts`: the biome and ecoregion boundaries: colors, and
   which ecoregion and biome contain a clicked place.
 - `src/lib/load.ts`: histogram loading, and a selection expanded to the cell,
   its ecoregion and its biome.
-- `src/lib/ticks.ts`: axis ticks in trait units.
+- `src/lib/ticks.ts`: axis ticks in trait units, the share axis, and whether bin
+  edges are log spaced (for the "log scale" axis note).
 - `src/lib/components/`: `MapView` (MapLibre map, PMTiles layers, outlines and
   markers), `LayersPanel`, `SelectionPanel`, `CompareDock`, `Histogram`,
   `LineKey`, and `Schematic` (the study page figure).

@@ -1,11 +1,9 @@
 <script lang="ts">
+  import Meta from '#lib/components/Meta.svelte';
   import { resolve } from '$app/paths';
 </script>
 
-<svelte:head>
-  <title>Data · Plant Trait Atlas</title>
-  <meta name="description" content="Access, status and sources for the plant trait distribution maps and the published global plant trait maps." />
-</svelte:head>
+<Meta title="Data · Plant Trait Atlas" description="Access, status and sources for the plant trait distribution maps and the published global plant trait maps." path="data/" />
 
 <div class="wrap page">
   <div class="page-head">

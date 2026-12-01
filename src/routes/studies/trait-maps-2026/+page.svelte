@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import Meta from '#lib/components/Meta.svelte';
+  import { asset, resolve } from '$app/paths';
 
   // Trait | TRY ID | unit | cross-validated Pearson r; * experimental (r < 0.5).
   const TABLE = `Conduit element length*|282|µm|0.45;Dispersal unit length*|237|mm|0.36;LDMC*|47|g g⁻¹|0.47;Leaf area|3113|mm²|0.59;Leaf C|13|mg g⁻¹|0.55;Leaf C/N ratio|146|g g⁻¹|0.57;Leaf δ15N|78|‰|0.56;Leaf dry mass|55|g|0.50;Leaf fresh mass*|163|g|0.49;Leaf length*|144|mm|0.49;Leaf N (area)|50|g m⁻²|0.63;Leaf N (mass)|14|mg g⁻¹|0.56;Leaf P|15|mg g⁻¹|0.54;Leaf thickness|46|mm|0.52;Leaf water content*|3120|g g⁻¹|0.48;Leaf width|145|mm|0.51;Plant height*|3106|m|0.45;Rooting depth|6|m|0.60;Seed germination rate*|95|days|0.47;Seed length*|27|mm|0.39;Seed mass*|26|mg|0.47;Seed number*|138|–|0.43;SLA|3117|m² kg⁻¹|0.63;SRL*|1080|cm g⁻¹|0.46;SRL (fine)*|614|cm g⁻¹|0.43;SSD|4|g cm⁻³|0.59;Stem conduit density|169|mm⁻²|0.56;Stem conduit diameter|281|µm|0.60;Stem diameter*|21|m|0.48;Wood fiber lengths*|289|µm|0.39;Wood ray density*|297|mm⁻¹|0.22`
@@ -35,10 +36,7 @@
   const copyLabel = (which: string) => (copied === which ? 'Copied' : copied === `${which}-failed` ? 'Select the text to copy' : 'Copy citation');
 </script>
 
-<svelte:head>
-  <title>Global plant trait maps (2026) · Plant Trait Atlas</title>
-  <meta name="description" content="Crowdsourced biodiversity monitoring fills gaps in global plant trait mapping. Lusk et al., Nature Communications 17, 1203 (2026)." />
-</svelte:head>
+<Meta title="Global plant trait maps (2026) · Plant Trait Atlas" description="Crowdsourced biodiversity monitoring fills gaps in global plant trait mapping. Lusk et al., Nature Communications 17, 1203 (2026)." path="studies/trait-maps-2026/" />
 
 <div class="wrap page">
   <p class="crumbs"><a href={resolve('studies/')}>Studies</a> / Nature Communications 2026</p>
@@ -59,9 +57,14 @@
       </div>
 
       <figure class="thumb">
-        <img src={resolve('studies/trait-maps-2026/map.svg')} width="720" height="340" alt="Illustration of a global trait map" />
-        <div class="cb"><span>Lower</span><i aria-hidden="true"></i><span>Higher</span></div>
-        <figcaption class="figcap">Illustration of the published product: one global trait map. Drawn here from biome outlines as a stand-in; see the <a href="https://global-traits.projects.earthengine.app/view/global-traits">data viewer</a> for the real 1 km maps.</figcaption>
+        <img
+          src={asset('figures/lusk2026-fig3-trait-maps.webp')}
+          width="1000"
+          height="1437"
+          loading="lazy"
+          alt="Maps of six traits (leaf N per area, SLA, stem conduit diameter, rooting depth, leaf area and stem specific density) over Europe and Africa, and over the Americas, each with its color scale."
+        />
+        <figcaption class="figcap">Six of the 31 trait maps at 1 km, over Europe and Africa (top) and the Americas (bottom). Lusk et al. (2026), Fig. 3, CC BY 4.0.</figcaption>
       </figure>
 
       <h2>Abstract</h2>
@@ -117,7 +120,7 @@
         <dl>
           <dt>Journal</dt><dd>Nature Communications 17, 1203</dd>
           <dt>Year</dt><dd>2026</dd>
-          <dt>DOI</dt><dd><a href="https://doi.org/10.1038/s41467-026-68996-y">10.1038/s41467-026-68996-y</a></dd>
+          <dt>DOI</dt><dd><a class="doi" href="https://doi.org/10.1038/s41467-026-68996-y">10.1038/s41467-026-68996-y</a></dd>
           <dt>Traits</dt><dd>31, at 1 km</dd>
         </dl>
       </section>
@@ -145,9 +148,8 @@
   .authors-all summary { cursor: pointer; color: var(--accent); font-weight: 500; width: max-content; }
   .authors-all p { margin: 8px 0 0; }
   .thumb { margin: 32px 0 0; }
-  .thumb img { display: block; width: 100%; height: auto; background: var(--bg-2); border-radius: 4px; }
-  .cb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); margin: 8px 0 0; }
-  .cb i { display: block; width: 120px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, #440154, #3b528b, #21918c, #5ec962, #fde725); }
+  .thumb img { display: block; width: 100%; max-width: 600px; height: auto; background: #ffffff; border-radius: 4px; }
+  .doi { white-space: nowrap; font-size: 13px; }
   .table-wrap { overflow-x: auto; margin: 0 0 8px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th { text-align: left; font-weight: 600; color: var(--text-2); border-bottom: 1px solid var(--rule-2); padding: 8px 12px 8px 0; white-space: nowrap; }

@@ -1,7 +1,8 @@
-<svelte:head>
-  <title>About · Plant Trait Atlas</title>
-  <meta name="description" content="The Plant Trait Atlas: global maps of plant functional traits from crowdsourced biodiversity data, trait measurements and Earth observation." />
-</svelte:head>
+<script lang="ts">
+  import Meta from '#lib/components/Meta.svelte';
+</script>
+
+<Meta title="About · Plant Trait Atlas" description="The Plant Trait Atlas: global maps of plant functional traits from crowdsourced biodiversity data, trait measurements and Earth observation." path="about/" />
 
 <div class="wrap page">
   <div class="page-head">

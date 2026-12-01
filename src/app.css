@@ -45,6 +45,7 @@ a:hover { color: var(--accent-hover); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 button, select, input { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
+[id] { scroll-margin-top: 80px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Reading pages */
@@ -113,6 +114,9 @@ p { margin: 0 0 16px; }
   .kv { grid-template-columns: 1fr; gap: 0; }
   .kv dd { margin-bottom: 8px; }
   .callout { padding: 20px; }
+}
+@media (max-width: 560px) {
+  [id] { scroll-margin-top: 112px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Meta from '#lib/components/Meta.svelte';
   import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import Schematic from '#lib/components/Schematic.svelte';
@@ -12,10 +13,7 @@
   }
 </script>
 
-<svelte:head>
-  <title>Plant Trait Atlas</title>
-  <meta name="description" content="Beyond the mean: a global atlas of plant trait distributions. Global maps of the full distribution of 37 plant traits. Manuscript in preparation; data under embargo." />
-</svelte:head>
+<Meta title="Beyond the mean: a global atlas of plant trait distributions · Plant Trait Atlas" description="Global maps of the full distribution of 37 plant traits. Manuscript in preparation; data under embargo." path="" />
 
 <div class="wrap page">
   <div class="article">
@@ -46,7 +44,7 @@
       </figure>
 
       <h2>The maps</h2>
-      <p>We built global maps, at one-kilometer detail, describing the full range of each characteristic within a location rather than only its average. They cover 37 characteristics, built by linking millions of plant sightings, contributed largely by volunteer naturalists and expert field surveyors, to laboratory measurements, then relating these to climate and satellite data.</p>
+      <p>We built global maps, at one-kilometer detail, describing the full range of each characteristic within a location. They cover 37 characteristics, built by linking millions of plant sightings, contributed largely by volunteer naturalists and expert field surveyors, to laboratory measurements, then relating these to climate and satellite data.</p>
 
       <h2 id="abstract">Abstract</h2>
       <p class="abstract-title">Crowdsourced biodiversity monitoring resolves plant trait distributions globally</p>

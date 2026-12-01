@@ -1,11 +1,9 @@
 <script lang="ts">
+  import Meta from '#lib/components/Meta.svelte';
   import { resolve } from '$app/paths';
 </script>
 
-<svelte:head>
-  <title>Studies · Plant Trait Atlas</title>
-  <meta name="description" content="Global maps of plant functional traits from crowdsourced biodiversity data and Earth observation." />
-</svelte:head>
+<Meta title="Studies · Plant Trait Atlas" description="Global maps of plant functional traits from crowdsourced biodiversity data and Earth observation." path="studies/" />
 
 <div class="wrap page">
   <div class="page-head">
@@ -44,10 +42,10 @@
   .study-item { padding: 32px 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; }
   .study-meta { font-size: 14px; color: var(--text-2); }
   .study-meta strong { display: block; color: var(--text); font-weight: 600; font-size: 15px; margin-bottom: 2px; }
-  h2 { margin: 0 0 8px; font-size: 22px; }
+  .study-item h2 { margin: 0 0 8px; font-size: 22px; }
   h2 a { color: var(--text); text-decoration: none; }
   h2 a:hover { color: var(--accent); text-decoration: underline; }
-  p { margin: 0 0 8px; color: var(--text-2); font-size: 15px; }
+  .study-item p { margin: 0 0 8px; color: var(--text-2); font-size: 15px; }
   .link-row { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 15px; margin-top: 12px; }
   .link-row a { font-weight: 500; }
   @media (max-width: 760px) {

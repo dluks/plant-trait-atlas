@@ -7,9 +7,7 @@ export default defineConfig({
     sveltekit({
       adapter: adapter({ fallback: '404.html' }),
       // Served from https://dluks.github.io/<repo>/ on GitHub Pages.
-      paths: { base: (process.env.BASE_PATH ?? '') as '' | `/${string}` },
-      // Every page, plus the build-time illustration on the Paper 1 page.
-      prerender: { entries: ['*', '/studies/trait-maps-2026/map.svg'] }
+      paths: { base: (process.env.BASE_PATH ?? '') as '' | `/${string}` }
     })
   ],
   worker: { format: 'es' },
