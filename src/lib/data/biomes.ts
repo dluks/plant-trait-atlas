@@ -32,7 +32,7 @@ export const BIOME_COLORS = [
   '#fce89b', // temperate grasslands
   '#1da3cd', // flooded grasslands
   '#865945', // montane grasslands
-  '#b0cff5', // tundra
+  '#c9c1b4', // tundra (warm gray, so it does not read as water)
   '#d16b66', // Mediterranean
   '#fae2cd', // deserts
   '#a53683' // mangroves
