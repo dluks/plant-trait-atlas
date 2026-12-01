@@ -17,7 +17,7 @@
    * dashed gray line, the share of the community on y and trait units on x.
    */
   import { GLOBAL_COLOR } from '#lib/selection.ts';
-  import { fmtTick, niceTicks, traitTicks } from '#lib/ticks.ts';
+  import { edgeScale, fmtTick, shareTicks, traitTicks } from '#lib/ticks.ts';
 
   let {
     series,
@@ -39,7 +39,7 @@
     label?: string;
   } = $props();
 
-  const m = $derived(mini ? { l: 30, r: 6, t: 6, b: 18 } : { l: 44, r: 10, t: 8, b: 42 });
+  const m = $derived(mini ? { l: 30, r: 6, t: 6, b: 18 } : { l: 56, r: 10, t: 10, b: 42 });
   const fs = $derived(mini ? 11 : 12);
   const ref = $derived(reference?.length === 20 ? reference : null);
   const ymax = $derived(
@@ -49,8 +49,9 @@
       ...series.flatMap((s) => (s.band && s.hi ? [...s.p, ...s.hi] : s.p))
     )
   );
-  const yt = $derived(niceTicks(0, ymax, mini ? 3 : 4));
-  const ytop = $derived(Math.max(ymax * 1.06, yt[yt.length - 1]));
+  const yt = $derived(shareTicks(ymax, mini ? 3 : 4));
+  const ytop = $derived(yt[yt.length - 1]);
+  const scaleNote = $derived({ linear: '', log: ', log scale', other: ', transformed scale' }[edgeScale(edges)]);
   const x = (b: number) => m.l + (b / 20) * (width - m.l - m.r);
   const y = (v: number) => height - m.b - (v / ytop) * (height - m.b - m.t);
   const xt = $derived(traitTicks(edges, width - m.l - m.r, mini ? 3 : 5, mini ? 30 : 40));
@@ -111,8 +112,8 @@
       <text x={x(t.at * 20)} y={y(0) + (mini ? 15 : 17)} text-anchor="middle" font-size={fs} fill="#5f6a74">{fmtTick(t.value)}</text>
     {/each}
     {#if !mini}
-      <text x={(m.l + width - m.r) / 2} y={height - 6} text-anchor="middle" font-size="12" fill="#47525c">{axisLabel}</text>
-      <text transform="translate(12,{(m.t + height - m.b) / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#47525c">Share of community</text>
+      <text x={(m.l + width - m.r) / 2} y={height - 6} text-anchor="middle" font-size="12" fill="#47525c">{axisLabel}{axisLabel ? scaleNote : ''}</text>
+      <text transform="translate(14,{(m.t + height - m.b) / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#47525c">Share of community</text>
     {/if}
   </svg>
 {/if}

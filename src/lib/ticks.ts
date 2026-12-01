@@ -81,3 +81,33 @@ export function fmtTick(v: number): string {
   }
   return String(+v.toPrecision(6)).replace('-', '−');
 }
+
+/**
+ * Ticks for a share axis from 0 that end at the first round tick at or above
+ * `hi`, so the top gridline always clears the tallest bar or band.
+ */
+export function shareTicks(hi: number, count: number): number[] {
+  const t = niceTicks(0, hi, count);
+  if (t.length < 2) return [0, hi];
+  const step = t[1] - t[0];
+  while (t[t.length - 1] < hi * (1 - 1e-9)) t.push(+(t[t.length - 1] + step).toPrecision(12));
+  return t;
+}
+
+/**
+ * How bin edges in trait units are spaced: 'linear' when the bins are equal
+ * width, 'log' when consecutive edges keep a constant ratio, 'other' for any
+ * other transform (a power transform, for example).
+ */
+export function edgeScale(edges: number[]): 'linear' | 'log' | 'other' {
+  if (edges.length < 3) return 'linear';
+  const close = (vals: number[]) => {
+    const lo = Math.min(...vals);
+    const hi = Math.max(...vals);
+    return hi - lo <= Math.abs(hi) * 0.02;
+  };
+  const widths = edges.slice(1).map((e, i) => e - edges[i]);
+  if (close(widths)) return 'linear';
+  if (edges[0] > 0 && close(edges.slice(1).map((e, i) => e / edges[i]))) return 'log';
+  return 'other';
+}

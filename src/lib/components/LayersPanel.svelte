@@ -100,11 +100,11 @@
   {:else if legend?.type === 'bivariate'}
     <h3>PCA, bivariate</h3>
     <svg viewBox="0 0 240 110" width="240" class="biv" aria-hidden="true">
-      <image href="{DATA_URL}/tiles/{legend.key}" x="38" y="8" width="66" height="66" preserveAspectRatio="none" />
-      <text x="38" y="88">Low</text><text x="104" y="88" text-anchor="end">High</text>
-      <text x="71" y="104" text-anchor="middle" class="ax">PC{legend.x_axis.pc} ({legend.x_axis.name.toLowerCase()})</text>
-      <text x="110" y="19">High</text><text x="110" y="74">Low</text>
-      <text transform="translate(24,41) rotate(-90)" text-anchor="middle" class="ax">PC{legend.y_axis.pc} ({legend.y_axis.name.toLowerCase()})</text>
+      <image href="{DATA_URL}/tiles/{legend.key}" x="64" y="8" width="66" height="66" preserveAspectRatio="none" />
+      <text x="64" y="88">Low</text><text x="130" y="88" text-anchor="end">High</text>
+      <text x="97" y="104" text-anchor="middle" class="ax">PC{legend.x_axis.pc} ({legend.x_axis.name.toLowerCase()})</text>
+      <text x="58" y="19" text-anchor="end">High</text><text x="58" y="74" text-anchor="end">Low</text>
+      <text transform="translate(14,41) rotate(-90)" text-anchor="middle" class="ax">PC{legend.y_axis.pc} ({legend.y_axis.name.toLowerCase()})</text>
     </svg>
     <ul class="legend-list mask"><li><span class="row"><span class="sw gray"></span>{maskNote(legend.mask)}</span></li></ul>
   {:else if legend?.type === 'categorical'}
@@ -116,12 +116,12 @@
     <h3>PCA, bivariate</h3>
     <svg viewBox="0 0 240 110" width="240" class="biv" aria-hidden="true">
       {#each [0, 1, 2] as r (r)}
-        {#each [0, 1, 2] as c (c)}<rect x={38 + c * 22} y={8 + (2 - r) * 22} width="22" height="22" fill={BIV[r * 3 + c]} />{/each}
+        {#each [0, 1, 2] as c (c)}<rect x={64 + c * 22} y={8 + (2 - r) * 22} width="22" height="22" fill={BIV[r * 3 + c]} />{/each}
       {/each}
-      <text x="38" y="88">Low</text><text x="104" y="88" text-anchor="end">High</text>
-      <text x="71" y="104" text-anchor="middle" class="ax">PC1 (plant size)</text>
-      <text x="110" y="19">High</text><text x="110" y="74">Low</text>
-      <text transform="translate(24,41) rotate(-90)" text-anchor="middle" class="ax">PC2 (cold–dry)</text>
+      <text x="64" y="88">Low</text><text x="130" y="88" text-anchor="end">High</text>
+      <text x="97" y="104" text-anchor="middle" class="ax">PC1 (plant size)</text>
+      <text x="58" y="19" text-anchor="end">High</text><text x="58" y="74" text-anchor="end">Low</text>
+      <text transform="translate(14,41) rotate(-90)" text-anchor="middle" class="ax">PC2 (cold–dry)</text>
     </svg>
     {#if source.preview}<p class="leg-note">The map layer loads with the data; this build shows land only.</p>{/if}
   {:else}

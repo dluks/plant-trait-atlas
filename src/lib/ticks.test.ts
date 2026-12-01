@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { binPosition, fmtTick, niceTicks, traitTicks } from './ticks';
+import { binPosition, edgeScale, fmtTick, niceTicks, shareTicks, traitTicks } from './ticks';
 
 describe('axis ticks', () => {
   it('places a value among the bin edges', () => {
@@ -29,5 +29,20 @@ describe('axis ticks', () => {
     expect(niceTicks(0, 0.23, 4)).toEqual([0, 0.05, 0.1, 0.15, 0.2]);
     expect(fmtTick(-2.5)).toBe('−2.5');
     expect(fmtTick(100000)).toBe('10⁵');
+  });
+
+  it('ends the share axis at a round tick that clears the tallest value', () => {
+    for (const hi of [0.031, 0.2, 0.287, 0.31, 0.5]) {
+      const t = shareTicks(hi, 4);
+      expect(t[0]).toBe(0);
+      expect(t[t.length - 1]).toBeGreaterThanOrEqual(hi);
+      expect(t[t.length - 2]).toBeLessThan(hi);
+    }
+  });
+
+  it('tells log-spaced bin edges from linear and other spacings', () => {
+    expect(edgeScale(Array.from({ length: 21 }, (_, i) => i * 0.5))).toBe('linear');
+    expect(edgeScale(Array.from({ length: 21 }, (_, i) => 10 ** (-1 + i / 10)))).toBe('log');
+    expect(edgeScale(Array.from({ length: 21 }, (_, i) => (i + 1) ** 3))).toBe('other');
   });
 });
