@@ -54,6 +54,19 @@ export const biomeName = (id: string | number) => BIOMES[Number(id) - 1] ?? `Bio
 
 const parts = (f: RegionFeature): Polygon[] => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
 
+/** The atlas has no data south of 60° S: polygons lying wholly there (Antarctica) are dropped. */
+const SOUTH_LIMIT = -60;
+function withoutAntarctica(data: RegionCollection): RegionCollection {
+  const features: RegionFeature[] = [];
+  for (const f of data.features) {
+    const kept = parts(f).filter((poly) => poly[0].some(([, y]) => y > SOUTH_LIMIT));
+    if (!kept.length) continue;
+    f.geometry = kept.length === 1 ? { type: 'Polygon', coordinates: kept[0] } : { type: 'MultiPolygon', coordinates: kept };
+    features.push(f);
+  }
+  return { ...data, features };
+}
+
 /** Even-odd ray casting over every ring of one polygon (holes included). */
 function inPolygon(poly: Polygon, x: number, y: number): boolean {
   let inside = false;
@@ -97,7 +110,7 @@ export function regions(scheme: RegionScheme): Promise<Indexed | null> {
   return (cache[scheme] ??= (async () => {
     const res = await fetch(asset(`regions/${scheme}s.geojson` as Parameters<typeof asset>[0])).catch(() => null);
     if (!res?.ok) return null;
-    const data = (await res.json()) as RegionCollection;
+    const data = withoutAntarctica((await res.json()) as RegionCollection);
     const byId = new Map<string, RegionFeature>();
     const names: Record<string, { name: string; biome?: string }> = {};
     const boxes = data.features.map((f) => {

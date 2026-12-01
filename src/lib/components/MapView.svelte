@@ -155,7 +155,8 @@
 
   /** Select the cell at a place (on the preview build, only on land); false when nothing was selected. */
   async function pickAt(lng: number, lat: number): Promise<boolean> {
-    if (Math.abs(lat) > 85) return false;
+    // Nothing is mapped south of 60° S (Antarctica) or near the poles.
+    if (lat < -60 || lat > 85) return false;
     const sel = cellAt(((lng + 540) % 360) - 180, lat);
     if (source.preview && !(await regionAt('biome', sel.lon, sel.lat))) return false;
     select(sel);
@@ -209,7 +210,7 @@
       e.originalEvent.preventDefault();
       const sel = cellAt(e.lngLat.wrap().lng, e.lngLat.lat);
       tip = null;
-      if (source.preview && !(await regionAt('biome', sel.lon, sel.lat))) return flash('No land here.', e.point);
+      if (sel.lat < -60 || (source.preview && !(await regionAt('biome', sel.lon, sel.lat)))) return flash('No land here.', e.point);
       const rows = await expand(sel);
       menu = { rows, x: e.point.x, y: e.point.y };
       await tick();
