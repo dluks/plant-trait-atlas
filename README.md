@@ -27,6 +27,9 @@ npm run build      # static site in build/
 
 Pushing to `main` builds and deploys to Pages (`.github/workflows/deploy.yml`);
 set Settings → Pages → Source to "GitHub Actions" once.
+The site is served at the custom domain https://planttraits.earth (Settings →
+Pages → Custom domain), so the workflow builds it at the root (`BASE_PATH` empty)
+with `VITE_SITE_URL=https://planttraits.earth`.
 
 ## Data
 

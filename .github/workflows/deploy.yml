@@ -28,7 +28,9 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}
+          # Served at the root of the custom domain planttraits.earth.
+          BASE_PATH: ''
+          VITE_SITE_URL: https://planttraits.earth
           # Base URL of the web store on bwSFS S3; the repository variable DATA_URL overrides it.
           VITE_DATA_URL: ${{ vars.DATA_URL || 'https://s3.bwsfs.uni-freiburg.de/plant-trait-atlas/10km' }}
       - uses: actions/upload-pages-artifact@v3
