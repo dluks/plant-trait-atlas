@@ -4,6 +4,7 @@ import { loadTiles, type TilesIndex } from './data/tiles';
 import type { DataSource } from './data/source';
 import { TRAITS } from './data/traits';
 import {
+  DEFAULT_CHART,
   DEFAULT_LAYER,
   MAX_PINS,
   NEUTRAL_COLOR,
@@ -13,6 +14,7 @@ import {
   selectionKey,
   SERIES,
   SERIES_DASH,
+  type ChartStyle,
   type Role,
   type Selection,
   type ViewState
@@ -23,7 +25,8 @@ export const DEFAULT_VIEW: ViewState = {
   layerTrait: 'X3106',
   selection: null,
   pins: [],
-  openTrait: null
+  openTrait: null,
+  chart: DEFAULT_CHART
 };
 
 /** The one place view state lives; components read and write it directly. */
@@ -67,6 +70,26 @@ export const focusTrait = () => view.openTrait ?? view.layerTrait;
 
 export function select(sel: Selection | null) {
   view.selection = sel;
+}
+
+// The chart style a visitor last chose, remembered in this browser only.
+const CHART_KEY = 'pta-chart';
+export function storedChart(): ChartStyle {
+  try {
+    const v = localStorage.getItem(CHART_KEY);
+    return v === 'curves' || v === 'bins' ? v : DEFAULT_CHART;
+  } catch {
+    return DEFAULT_CHART;
+  }
+}
+/** Switch between smoothed curves and bin outlines, and remember the choice. */
+export function setChart(style: ChartStyle) {
+  view.chart = style;
+  try {
+    localStorage.setItem(CHART_KEY, style);
+  } catch {
+    // Storage can be blocked (private windows); the choice still holds for this visit.
+  }
 }
 
 /** Select a region chosen from a list (not on the map) and bring it into view. */

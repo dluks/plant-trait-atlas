@@ -4,6 +4,7 @@
   import { load, title, type Loaded } from '#lib/load.ts';
   import { MAX_PINS, ROLE_LABEL, roleOf, selectionKey } from '#lib/selection.ts';
   import Histogram, { type Series } from './Histogram.svelte';
+  import ChartToggle from './ChartToggle.svelte';
   import LineKey from './LineKey.svelte';
 
   const data: Record<string, Loaded | null | undefined> = $state({});
@@ -76,6 +77,7 @@
         </span>
       {/each}
     </div>
+    {#if view.pins.length}<ChartToggle />{/if}
     <button class="x-btn" type="button" disabled={!view.pins.length} onclick={clearPins}>Clear</button>
     <button
       class="x-btn-icon toggle"
@@ -103,7 +105,7 @@
         {#each items as t, i (t.id)}
           <div class="dm" bind:clientWidth={null, (w) => { if (i === 0 && w) cellW = w; }}>
             <span class="mt">{t.name} <span class="mu">{unitOf(t.id)}</span></span>
-            <Histogram series={seriesFor(t.id)} reference={source.global(t.id)} edges={source.edges(t.id)} width={Math.max(100, cellW)} height={Math.round(Math.max(100, cellW) * 0.56)} mini />
+            <Histogram series={seriesFor(t.id)} reference={source.global(t.id)} edges={source.edges(t.id)} width={Math.max(100, cellW)} height={Math.round(Math.max(100, cellW) * 0.56)} smooth={view.chart === 'curves'} mini />
           </div>
         {/each}
         {#if group.includes('woody')}<p class="dock-note">Hydraulic traits describe woody plants only.</p>{/if}
@@ -116,7 +118,7 @@
   .x-dock { position: relative; border-top: 1px solid var(--x-line); background: var(--x-panel); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .x-dock.empty .dock-body, .x-dock.collapsed .dock-body { display: none; }
   .dock-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; min-height: 52px; min-width: 0; }
-  .dock-head > h2, .dock-head > .cnt, .dock-head > :global(.x-btn), .dock-head > :global(.x-btn-icon) { align-self: flex-start; margin-top: 4px; }
+  .dock-head > h2, .dock-head > .cnt, .dock-head > :global(.x-btn), .dock-head > :global(.x-btn-icon), .dock-head > :global(.seg) { align-self: flex-start; margin-top: 4px; }
   .dock-head > h2, .dock-head > .cnt { line-height: 28px; }
   h2 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
   .cnt { color: var(--x-text-3); font-size: 13px; white-space: nowrap; }

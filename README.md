@@ -72,9 +72,15 @@ Code:
 - `src/lib/data/source.ts`: the `DataSource` interface (cell, region, bin edges,
   units, global reference). `atlas.ts` reads the web store; `mock.ts` is the
   synthetic preview.
+- `src/lib/data/smooth.ts`: the curves the explorer draws by default. Each
+  bin's mass becomes a Gaussian (`SMOOTH_SIGMA`, in bin widths) on the
+  equal-width bin scale, cut at the outer edges and rescaled, so a curve keeps
+  the histogram's area and height scale. Stats are always computed from the bins.
 - `src/lib/selection.ts`: view state and its URL encoding (shareable links),
   and the series colors of a cell, ecoregion and biome. An unpinned selection
-  never wears a color a pin holds (rule in `slotOf`, `app.svelte.ts`).
+  never wears a color a pin holds (rule in `slotOf`, `app.svelte.ts`). The chart
+  style goes in the URL as `view=bins` only when it is not the default (curves),
+  and the last choice is remembered in the browser.
 - `src/lib/app.svelte.ts`: the shared state (view, pins and their colors, data source).
 - `src/lib/regions.svelte.ts`: the biome and ecoregion boundaries: colors, and
   which ecoregion and biome contain a clicked place.
@@ -84,4 +90,4 @@ Code:
   edges are log spaced (for the "log scale" axis note).
 - `src/lib/components/`: `MapView` (MapLibre map, PMTiles layers, outlines and
   markers), `LayersPanel`, `SelectionPanel`, `CompareDock`, `Histogram`,
-  `LineKey`, and `Schematic` (the study page figure).
+  `ChartToggle` (Curves or Bins), `LineKey`, and `Schematic` (the study page figure).

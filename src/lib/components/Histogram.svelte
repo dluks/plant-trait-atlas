@@ -12,10 +12,13 @@
 
 <script lang="ts">
   /**
-   * A 20-bin histogram on the transformed scale (equal-width bins): a step
-   * line per series, an optional 5 to 95% band, the global distribution as a
-   * dashed gray line, the share of the community on y and trait units on x.
+   * A 20-bin histogram on the transformed scale (equal-width bins): a line per
+   * series, an optional 5 to 95% band, the global distribution as a dotted gray
+   * line, the share of the community on y and trait units on x. With `smooth`
+   * the lines are curves smoothed from the bins (see smooth.ts) at the same
+   * height scale; without it, step outlines of the bins.
    */
+  import { smoothHistogram } from '#lib/data/smooth.ts';
   import { GLOBAL_COLOR } from '#lib/selection.ts';
   import { edgeScale, fmtTick, shareTicks, traitTicks } from '#lib/ticks.ts';
 
@@ -26,6 +29,7 @@
     width,
     height,
     mini = false,
+    smooth = false,
     axisLabel = '',
     label = ''
   }: {
@@ -35,6 +39,7 @@
     width: number;
     height: number;
     mini?: boolean;
+    smooth?: boolean;
     axisLabel?: string;
     label?: string;
   } = $props();
@@ -42,11 +47,13 @@
   const m = $derived(mini ? { l: 30, r: 6, t: 6, b: 18 } : { l: 56, r: 10, t: 10, b: 42 });
   const fs = $derived(mini ? 11 : 12);
   const ref = $derived(reference?.length === 20 ? reference : null);
+  // The y axis covers both styles, so it stays put when the style changes.
+  const peak = (v: number[]) => Math.max(...v, ...smoothHistogram(v).y);
   const ymax = $derived(
     Math.max(
       1e-6,
-      ...(ref ?? []),
-      ...series.flatMap((s) => (s.band && s.hi ? [...s.p, ...s.hi] : s.p))
+      ...(ref ? [peak(ref)] : []),
+      ...series.map((s) => peak(s.band && s.hi ? s.hi.map((h, i) => Math.max(h, s.p[i])) : s.p))
     )
   );
   const yt = $derived(shareTicks(ymax, mini ? 3 : 4));
@@ -56,6 +63,18 @@
   const y = (v: number) => height - m.b - (v / ytop) * (height - m.b - m.t);
   const xt = $derived(traitTicks(edges, width - m.l - m.r, mini ? 3 : 5, mini ? 30 : 40));
 
+  function curve(p: number[]) {
+    const c = smoothHistogram(p);
+    return c.x.map((b, j) => `${j ? 'L' : 'M'}${x(b).toFixed(1)},${y(c.y[j]).toFixed(1)}`).join('');
+  }
+  function curveBand(lo: number[], hi: number[]) {
+    const a = smoothHistogram(hi);
+    const b = smoothHistogram(lo);
+    let d = a.x.map((v, j) => `${j ? 'L' : 'M'}${x(v).toFixed(1)},${y(a.y[j]).toFixed(1)}`).join('');
+    for (let j = b.x.length - 1; j >= 0; j--) d += `L${x(b.x[j]).toFixed(1)},${y(b.y[j]).toFixed(1)}`;
+    return d + 'Z';
+  }
+  const line = (p: number[]) => (smooth ? curve(p) : step(p));
   function step(p: number[]) {
     let d = `M${x(0)},${y(p[0])}`;
     for (let i = 0; i < 20; i++) {
@@ -91,14 +110,14 @@
       <text x={m.l - 6} y={y(v) + 4} text-anchor="end" font-size={fs} fill="#5f6a74">{pct(v, i === yt.length - 1)}</text>
     {/each}
     {#each series as s, i (i)}
-      {#if s.band && s.lo && s.hi}<path d={band(s.lo, s.hi)} fill={s.color} opacity="0.2" />{/if}
+      {#if s.band && s.lo && s.hi}<path d={smooth ? curveBand(s.lo, s.hi) : band(s.lo, s.hi)} fill={s.color} opacity="0.2" />{/if}
     {/each}
     {#if ref}
-      <path d={step(ref)} fill="none" stroke={GLOBAL_COLOR} stroke-width="1.2" stroke-dasharray="2 2.5" />
+      <path d={line(ref)} fill="none" stroke={GLOBAL_COLOR} stroke-width="1.2" stroke-dasharray="2 2.5" />
     {/if}
     {#each series as s, i (i)}
       <path
-        d={step(s.p)}
+        d={line(s.p)}
         fill="none"
         stroke={s.color}
         stroke-width={mini ? 1.5 : 2}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Meta from '#lib/components/Meta.svelte';
   import { onMount } from 'svelte';
-  import { DEFAULT_VIEW, restoreSlots, ui, view } from '#lib/app.svelte.ts';
+  import { DEFAULT_VIEW, restoreSlots, storedChart, ui, view } from '#lib/app.svelte.ts';
   import CompareDock from '#lib/components/CompareDock.svelte';
   import LayersPanel from '#lib/components/LayersPanel.svelte';
   import MapView from '#lib/components/MapView.svelte';
@@ -16,7 +16,7 @@
   let reopenR: HTMLButtonElement | undefined = $state();
 
   onMount(() => {
-    Object.assign(view, fromQuery(location.search, DEFAULT_VIEW));
+    Object.assign(view, fromQuery(location.search, { ...DEFAULT_VIEW, chart: storedChart() }));
     restoreSlots();
     ready = true;
     // Between phone and desktop widths the map gets the room: layers start closed.

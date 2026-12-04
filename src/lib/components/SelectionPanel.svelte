@@ -8,6 +8,7 @@
   import { fmt, isCell, load, title, type Loaded } from '#lib/load.ts';
   import { GLOBAL_COLOR, MAX_PINS, ROLE_LABEL, selectionKey, type Role } from '#lib/selection.ts';
   import Histogram, { type Series } from './Histogram.svelte';
+  import ChartToggle from './ChartToggle.svelte';
   import LineKey from './LineKey.svelte';
 
   let { oncollapse }: { oncollapse?: () => void } = $props();
@@ -151,14 +152,17 @@
   </div>
 
   <div class="p-sec focus" bind:this={focusSec}>
-    <label class="sr-only" for="focusSel">Trait</label>
-    <select class="x-select" id="focusSel" value={focus} onchange={(e) => openTrait(e.currentTarget.value)}>
-      {#each GROUPS as g (g)}
-        <optgroup label={g}>
-          {#each TRAITS.filter((t) => t.group === g) as t (t.id)}<option value={t.id}>{traitLabel(t.id)}</option>{/each}
-        </optgroup>
-      {/each}
-    </select>
+    <div class="focus-head">
+      <label class="sr-only" for="focusSel">Trait</label>
+      <select class="x-select" id="focusSel" value={focus} onchange={(e) => openTrait(e.currentTarget.value)}>
+        {#each GROUPS as g (g)}
+          <optgroup label={g}>
+            {#each TRAITS.filter((t) => t.group === g) as t (t.id)}<option value={t.id}>{traitLabel(t.id)}</option>{/each}
+          </optgroup>
+        {/each}
+      </select>
+      <ChartToggle />
+    </div>
     <div class="focus-chart" bind:clientWidth={focusW}>
       {#if status.ready}
         {@const s = seriesFor(focus, bandRole)}
@@ -173,6 +177,7 @@
             edges={source.edges(focus)}
             width={focusW}
             height={Math.round(focusW * 0.62)}
+            smooth={view.chart === 'curves'}
             axisLabel={traitLabel(focus)}
             label="Histogram of {focusMeta.name} for the {ui.rows.map((r) => ROLE_LABEL[r.role].toLowerCase()).join(', ')}"
           />
@@ -189,6 +194,7 @@
         {#if br}<span><LineKey color={colorOf(br.sel)} band />5–95% of cells ({ROLE_LABEL[bandRole].toLowerCase()})</span>{/if}
       {/if}
     </div>
+    {#if view.chart === 'curves' && ui.rows.length}<p class="smooth-note">Smoothed from 20 bins.</p>{/if}
     {#if status.ready}
       {@const stats = ui.rows.flatMap((r) => { const t = dataOf(r)?.traits[focus]; return t ? [{ r, s: summarise(t.p, source.edges(focus)) }] : []; })}
       {#if stats.length}
@@ -218,7 +224,7 @@
             {#each TRAITS.filter((t) => t.group === g) as t (t.id)}
               <button class="mini" type="button" aria-pressed={t.id === focus} onclick={() => openMini(t.id)}>
                 <span class="mt">{t.name} <span class="mu">{unitText(t.id)}</span></span>
-                <Histogram series={seriesFor(t.id, null)} reference={source.global(t.id)} edges={source.edges(t.id)} width={miniW} height={Math.round(miniW * 0.6)} mini />
+                <Histogram series={seriesFor(t.id, null)} reference={source.global(t.id)} edges={source.edges(t.id)} width={miniW} height={Math.round(miniW * 0.6)} smooth={view.chart === 'curves'} mini />
               </button>
             {/each}
           </div>
@@ -249,7 +255,10 @@
   .full-note { font-size: 13px; color: #9a5200; margin: 8px 0 0; }
   .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   .focus { scroll-margin-top: 64px; }
+  .focus-head { display: flex; gap: 8px; align-items: center; }
+  .focus-head .x-select { flex: 1; min-width: 0; }
   .focus-chart { margin-top: 12px; min-height: 40px; }
+  .smooth-note { margin: 6px 0 0; font-size: 12px; color: var(--x-text-3); }
   .line-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--x-text-2); margin: 8px 0 0; }
   .line-key span { display: inline-flex; align-items: center; gap: 6px; }
   .stats { width: 100%; border-collapse: collapse; font-size: 12px; margin: 12px 0 0; }

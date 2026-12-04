@@ -6,7 +6,8 @@ const defaults: ViewState = {
   layerTrait: 'X3106',
   selection: null,
   pins: [],
-  openTrait: null
+  openTrait: null,
+  chart: 'curves'
 };
 
 describe('URL state', () => {
@@ -19,7 +20,8 @@ describe('URL state', () => {
         { kind: 'cell', lon: 15.4, lat: 44.6 },
         { kind: 'region', scheme: 'ecoregion', id: '47' }
       ],
-      openTrait: 'X3106'
+      openTrait: 'X3106',
+      chart: 'curves'
     };
     expect(fromQuery(toQuery(v), defaults)).toEqual(v);
   });
@@ -44,5 +46,12 @@ describe('URL state', () => {
     expect(v.layer).toBe('biome');
     expect(v.selection).toBeNull();
     expect(v.pins).toHaveLength(4);
+  });
+
+  it('stores the bins chart style only when it is not the default', () => {
+    const v: ViewState = { ...defaults, chart: 'bins' };
+    expect(toQuery(v)).toBe('view=bins');
+    expect(fromQuery(toQuery(v), defaults)).toEqual(v);
+    expect(fromQuery('view=bogus', { ...defaults, chart: 'bins' }).chart).toBe('bins');
   });
 });

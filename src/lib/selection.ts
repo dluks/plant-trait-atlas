@@ -19,7 +19,13 @@ export interface ViewState {
   selection: Selection | null;
   pins: Selection[];
   openTrait: string | null;
+  /** how histograms are drawn: smoothed curves, or the 20 bins as step outlines */
+  chart: ChartStyle;
 }
+
+export type ChartStyle = 'curves' | 'bins';
+/** The chart style a fresh visit opens on; kept out of the URL. */
+export const DEFAULT_CHART: ChartStyle = 'curves';
 
 export const MAX_PINS = 4;
 /** The layer a fresh visit opens on; kept out of the URL. */
@@ -69,6 +75,7 @@ export function toQuery(v: ViewState): string {
   if (v.selection) q.set('sel', selectionKey(v.selection));
   if (v.pins.length) q.set('pins', v.pins.map(selectionKey).join(';'));
   if (v.openTrait) q.set('trait', v.openTrait);
+  if (v.chart !== DEFAULT_CHART) q.set('view', v.chart);
   return q.toString();
 }
 
@@ -89,5 +96,7 @@ export function fromQuery(query: string, defaults: ViewState): ViewState {
     .filter((s): s is Selection => s !== null)
     .slice(0, MAX_PINS);
   v.openTrait = q.get('trait');
+  const chart = q.get('view');
+  if (chart === 'curves' || chart === 'bins') v.chart = chart;
   return v;
 }
