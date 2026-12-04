@@ -32,10 +32,15 @@ describe('histogram smoothing', () => {
     for (let d = 1; d <= 3 * SMOOTH_STEPS; d++) expect(y[mid + d]).toBeCloseTo(y[mid - d], 10);
   });
 
-  it('keeps the mass of an edge bin inside the axis', () => {
+  it('keeps a flat histogram flat, edges included', () => {
+    const { y } = smoothHistogram(Array(20).fill(0.05));
+    for (const v of y) expect(Math.abs(v - 0.05)).toBeLessThan(0.0005);
+  });
+
+  it('folds an edge bin back inside the axis, at about its own level', () => {
     const c = smoothHistogram(spike(20, 0, 0.4));
     expect(area(c)).toBeCloseTo(0.4, 3);
-    expect(c.y[0]).toBeGreaterThan(0);
+    expect(c.y[0]).toBeGreaterThan(0.9 * 0.4);
     expect(c.y[4 * SMOOTH_STEPS]).toBeLessThan(1e-4);
   });
 

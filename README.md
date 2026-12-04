@@ -74,7 +74,7 @@ Code:
   synthetic preview.
 - `src/lib/data/smooth.ts`: the curves the explorer draws by default. Each
   bin's mass becomes a Gaussian (`SMOOTH_SIGMA`, in bin widths) on the
-  equal-width bin scale, cut at the outer edges and rescaled, so a curve keeps
+  equal-width bin scale, mirrored back inside at the outer edges, so a curve keeps
   the histogram's area and height scale. Stats are always computed from the bins.
 - `src/lib/selection.ts`: view state and its URL encoding (shareable links),
   and the series colors of a cell, ecoregion and biome. An unpinned selection
