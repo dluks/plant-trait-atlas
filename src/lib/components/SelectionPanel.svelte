@@ -10,6 +10,7 @@
   import Histogram, { type Series } from './Histogram.svelte';
   import ChartToggle from './ChartToggle.svelte';
   import LineKey from './LineKey.svelte';
+  import LoadingChart from './LoadingChart.svelte';
 
   let { oncollapse }: { oncollapse?: () => void } = $props();
 
@@ -27,6 +28,7 @@
     }
   });
   const dataOf = (r: { sel: Parameters<typeof selectionKey>[0] }) => data[selectionKey(r.sel)];
+  const loadingRows = $derived(ui.rows.filter((r) => dataOf(r) === undefined));
 
   const full = $derived(view.pins.length >= MAX_PINS);
   const focus = $derived(focusTrait());
@@ -123,7 +125,7 @@
             <div class="k">{ROLE_LABEL[r.role]}</div>
             <div class="n">
               <span class="nt">{title(r.sel)}</span>
-              {#if r.role === 'cell' && d && isCell(d)}<span class="badge" class:out={d.aoa.broad < 100}>{aoaText(d.aoa.broad)}</span>{/if}
+              {#if r.role === 'cell' && d && isCell(d)}<span class="badge" class:out={d.aoa.broad < 100}>{#if d.aoa.broad < 100}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 15 14H1z" fill="currentColor" /><path d="M8 6v3.6" stroke="#fff4dc" stroke-width="1.6" stroke-linecap="round" /><circle cx="8" cy="11.8" r="0.95" fill="#fff4dc" /></svg>{/if}{aoaText(d.aoa.broad)}</span>{/if}
             </div>
           </div>
           <button
@@ -167,7 +169,7 @@
       {#if status.ready}
         {@const s = seriesFor(focus, bandRole)}
         {#if ui.rows.some((r) => dataOf(r) === undefined) && !s.length}
-          <p class="empty">Loading</p>
+          <LoadingChart height={Math.round(focusW * 0.62)} label="Loading {loadingRows.map((r) => ROLE_LABEL[r.role].toLowerCase()).join(', ')} distributions" />
         {:else if !s.length}
           <p class="empty">{ui.rows.some((r) => dataOf(r)) ? 'No cell of this selection lies inside the area of applicability for this trait.' : 'No data at this place.'}</p>
         {:else}
@@ -194,6 +196,7 @@
         {#if br}<span><LineKey color={colorOf(br.sel)} band />5–95% of cells ({ROLE_LABEL[bandRole].toLowerCase()})</span>{/if}
       {/if}
     </div>
+    {#if loadingRows.length && seriesFor(focus, null).length}<p class="more"><span class="spin" aria-hidden="true"></span>Loading {loadingRows.map((r) => ROLE_LABEL[r.role].toLowerCase()).join(' and ')}</p>{/if}
     {#if view.chart === 'curves' && ui.rows.length}<p class="smooth-note">Smoothed from 20 bins.</p>{/if}
     {#if status.ready}
       {@const stats = ui.rows.flatMap((r) => { const t = dataOf(r)?.traits[focus]; return t ? [{ r, s: summarise(t.p, source.edges(focus)) }] : []; })}
@@ -218,13 +221,17 @@
         <div class="grp">
           <h4>{g}</h4>
           {#if TRAITS.find((t) => t.group === g)?.hydraulic && cellData && cellData.aoa.hydraulic < 100}
-            <p class="grp-note">This cell is {aoaText(cellData.aoa.hydraulic).toLowerCase()} for hydraulic traits.</p>
+            <p class="grp-note warn">This cell is {aoaText(cellData.aoa.hydraulic).toLowerCase()} for hydraulic traits.</p>
           {/if}
           <div class="minis" bind:clientWidth={null, (w) => { if (gi === 0 && w) gridW = w; }}>
             {#each TRAITS.filter((t) => t.group === g) as t (t.id)}
               <button class="mini" type="button" aria-pressed={t.id === focus} onclick={() => openMini(t.id)}>
                 <span class="mt">{t.name} <span class="mu">{unitText(t.id)}</span></span>
-                <Histogram series={seriesFor(t.id, null)} reference={source.global(t.id)} edges={source.edges(t.id)} width={miniW} height={Math.round(miniW * 0.6)} smooth={view.chart === 'curves'} mini />
+                {#if loadingRows.length && !seriesFor(t.id, null).length}
+                  <LoadingChart height={Math.round(miniW * 0.6)} mini />
+                {:else}
+                  <Histogram series={seriesFor(t.id, null)} reference={source.global(t.id)} edges={source.edges(t.id)} width={miniW} height={Math.round(miniW * 0.6)} smooth={view.chart === 'curves'} mini />
+                {/if}
               </button>
             {/each}
           </div>
@@ -245,7 +252,14 @@
   .n { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--x-text); font-weight: 500; line-height: 1.35; }
   .nt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .badge { flex: none; font-size: 12px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: #e3f1ea; color: #1f5a3c; font-weight: 500; }
-  .badge.out { background: #eceef0; color: #4a535b; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; }
+  .badge.out { background: #fff4dc; color: #8a4600; box-shadow: inset 0 0 0 1px #f0c987; font-weight: 600; }
+  .badge svg { width: 12px; height: 12px; color: #c26a00; }
+  .grp-note.warn { color: #8a4600; }
+  .more { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12px; color: var(--x-text-2); }
+  .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #c9d6e2; border-top-color: #23598c; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
   .pin-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--x-line-2); background: transparent; color: var(--x-text); cursor: pointer; font-size: 13px; font-weight: 500; }
   .pin-btn:hover { background: var(--x-panel-2); }
   .pin-btn:disabled { opacity: 0.45; cursor: not-allowed; }

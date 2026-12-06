@@ -69,6 +69,14 @@
   let styled = $state(false);
 
   const NONE: FilterSpecification = ['==', ['get', 'id'], '__none__'];
+  // Hover and legend highlights go through feature state, which repaints at once. Changing a
+  // filter or a data-driven paint value instead re-lays out every tile, and quick hovers then
+  // queue up and play back long after the pointer has moved on.
+  const DIM: ExpressionSpecification = ['case', ['boolean', ['feature-state', 'dim'], false], 0.32, 1];
+  let biomeIds: string[] = [];
+  let ecoBiome: [string, string][] = [];
+  type Feat = { properties: Record<string, unknown> };
+  const featuresOf = (d: unknown): Feat[] => ((d as { features?: Feat[] }).features ?? []);
   const idsFilter = (ids: string[]): FilterSpecification => (ids.length ? ['in', ['get', 'id'], ['literal', ids]] : NONE);
 
   /**
@@ -79,10 +87,11 @@
   async function addBiomes(m: MlMap) {
     const r = await regions('biome');
     if (!r) return;
-    m.addSource('biome', { type: 'geojson', data: r.data as unknown as GeoJSONSourceSpecification['data'] });
+    m.addSource('biome', { type: 'geojson', promoteId: 'id', data: r.data as unknown as GeoJSONSourceSpecification['data'] });
+    biomeIds = featuresOf(r.data).map((f) => String(f.properties.id));
     // Land under the data layers: the biome shapes in one gray.
     m.addLayer({ id: 'land', type: 'fill', source: 'biome', paint: { 'fill-color': '#d9dde1' } }, m.getLayer('data') ? 'data' : undefined);
-    m.addLayer({ id: 'biome-fill', type: 'fill', source: 'biome', layout: { visibility: 'none' }, paint: { 'fill-color': ['get', 'fill'] } });
+    m.addLayer({ id: 'biome-fill', type: 'fill', source: 'biome', layout: { visibility: 'none' }, paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': DIM } });
     m.addLayer({
       id: 'biome-line', type: 'line', source: 'biome', layout: { visibility: 'none', 'line-join': 'round' },
       paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': 0.6 }
@@ -101,9 +110,10 @@
   async function addEcoregions(m: MlMap) {
     const r = await regions('ecoregion');
     if (!r) return;
-    m.addSource('ecoregion', { type: 'geojson', data: r.data as unknown as GeoJSONSourceSpecification['data'] });
+    m.addSource('ecoregion', { type: 'geojson', promoteId: 'id', data: r.data as unknown as GeoJSONSourceSpecification['data'] });
+    ecoBiome = featuresOf(r.data).map((f) => [String(f.properties.id), String(f.properties.biome)]);
     const under = m.getLayer('biome-mark-halo') ? 'biome-mark-halo' : undefined;
-    m.addLayer({ id: 'ecoregion-fill', type: 'fill', source: 'ecoregion', layout: { visibility: 'none' }, paint: { 'fill-color': ['get', 'fill'] } }, under);
+    m.addLayer({ id: 'ecoregion-fill', type: 'fill', source: 'ecoregion', layout: { visibility: 'none' }, paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': DIM } }, under);
     m.addLayer({
       id: 'ecoregion-line', type: 'line', source: 'ecoregion', layout: { visibility: 'none', 'line-join': 'round' },
       paint: { 'line-color': '#ffffff', 'line-opacity': 0.55, 'line-width': 0.4 }
@@ -111,8 +121,8 @@
     // Invisible, for finding the ecoregion under the pointer on every layer.
     m.addLayer({ id: 'ecoregion-hit', type: 'fill', source: 'ecoregion', paint: { 'fill-color': '#000000', 'fill-opacity': 0 } }, under);
     m.addLayer({
-      id: 'ecoregion-hover', type: 'line', source: 'ecoregion', filter: NONE, layout: { 'line-join': 'round' },
-      paint: { 'line-color': INK, 'line-width': 1.2, 'line-opacity': 0.85 }
+      id: 'ecoregion-hover', type: 'line', source: 'ecoregion', layout: { 'line-join': 'round' },
+      paint: { 'line-color': INK, 'line-width': 1.2, 'line-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.85, 0] }
     }, under);
     m.addLayer({
       id: 'ecoregion-mark-halo', type: 'line', source: 'ecoregion', filter: NONE, layout: { 'line-join': 'round' },
@@ -191,9 +201,19 @@
       styled = true;
       addBiomes(m).then(() => addEcoregions(m));
     });
+    // When a panel slides in and narrows the map, bring the selected cell back into view.
+    let settle: ReturnType<typeof setTimeout> | undefined;
     const ro = new ResizeObserver(() => {
       m.resize();
       if (!userMoved) m.jumpTo(frame());
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        const s = view.selection;
+        if (!userMoved || !s || s.kind !== 'cell') return;
+        const p = m.project([s.lon, s.lat]);
+        const { clientWidth: w, clientHeight: h } = container;
+        if (p.x < 24 || p.y < 24 || p.x > w - 24 || p.y > h - 24) m.easeTo({ center: [s.lon, s.lat], duration: 400 });
+      }, 120);
     });
     ro.observe(container);
 
@@ -276,6 +296,7 @@
     });
     return () => {
       clearTimeout(noteTimer);
+      clearTimeout(settle);
       ro.disconnect();
       m.remove();
     };
@@ -300,21 +321,30 @@
 
   // Pointing at a biome (on the map or in the legend) fades every other one;
   // pointing at an ecoregion outlines it.
+  let shownBiome: string | null = null;
   $effect(() => {
     const m = map;
-    const layer = view.layer;
-    const hl = (layer === 'biome' && hoverBiome) || ui.legendBiome;
-    if (!m) return;
-    if (loaded.biome) {
-      const o: ExpressionSpecification | number = layer === 'biome' && hl ? ['case', ['==', ['get', 'id'], hl], 1, 0.32] : 1;
-      m.setPaintProperty('biome-fill', 'fill-opacity', o);
-    }
-    if (loaded.ecoregion) {
-      const o: ExpressionSpecification | number =
-        layer === 'ecoregion' && ui.legendBiome ? ['case', ['==', ['to-string', ['get', 'biome']], ui.legendBiome], 1, 0.32] : 1;
-      m.setPaintProperty('ecoregion-fill', 'fill-opacity', o);
-      m.setFilter('ecoregion-hover', hoverEco ? idsFilter([hoverEco]) : NONE);
-    }
+    const hl = (view.layer === 'biome' && (hoverBiome || ui.legendBiome)) || '';
+    if (!m || !loaded.biome || hl === shownBiome) return;
+    for (const id of biomeIds) m.setFeatureState({ source: 'biome', id }, { dim: !!hl && id !== hl });
+    shownBiome = hl;
+  });
+  let shownLegendEco: string | null = null;
+  $effect(() => {
+    const m = map;
+    const lb = (view.layer === 'ecoregion' && ui.legendBiome) || '';
+    if (!m || !loaded.ecoregion || lb === shownLegendEco) return;
+    for (const [id, b] of ecoBiome) m.setFeatureState({ source: 'ecoregion', id }, { dim: !!lb && b !== lb });
+    shownLegendEco = lb;
+  });
+  let shownEco = '';
+  $effect(() => {
+    const m = map;
+    const id = hoverEco;
+    if (!m || !loaded.ecoregion || id === shownEco) return;
+    if (shownEco) m.setFeatureState({ source: 'ecoregion', id: shownEco }, { hover: false });
+    if (id) m.setFeatureState({ source: 'ecoregion', id }, { hover: true });
+    shownEco = id;
   });
 
   // Outlines: the selected ecoregion and every pinned one get a halo and an ink

@@ -50,6 +50,13 @@
     };
   });
 
+  // The selection panel stays out of the way until something is picked, then slides in.
+  // Clearing the selection puts it away again and forgets a manual collapse.
+  const hasSel = $derived(!!view.selection);
+  $effect(() => {
+    if (!view.selection) rightClosed = false;
+  });
+
   async function collapse(side: 'l' | 'r', closed: boolean) {
     if (side === 'l') leftClosed = closed;
     else rightClosed = closed;
@@ -69,21 +76,21 @@
 <Meta title="Explorer · Plant Trait Atlas" description="Explore global maps of plant trait distributions: biomes, ecoregions and single cells, compared trait by trait." path="explore/" />
 
 <div class="x-scope x-view">
-  <div class="x-app" class:lc={leftClosed} class:rc={rightClosed} class:picked={!!view.selection || view.pins.length > 0} data-mtab={ui.mtab}>
-    <aside class="x-panel x-left" aria-label="Layers">
+  <div class="x-app" class:lc={leftClosed} class:rc={rightClosed} class:nosel={!hasSel} class:picked={!!view.selection || view.pins.length > 0} data-mtab={ui.mtab}>
+    <aside class="x-panel x-left" aria-label="Layers" inert={leftClosed}>
       <LayersPanel oncollapse={() => collapse('l', true)} />
     </aside>
 
     <div class="x-center">
       <div class="x-map">
         <MapView />
-        {#if !view.selection && !view.pins.length}<p class="m-hint">Tap the map to pick a place.</p>{/if}
+        {#if !view.selection}<p class="m-hint"><span class="hint-d">Click</span><span class="hint-m">Tap</span> the map to pick a place.</p>{/if}
         {#if leftClosed}
           <button class="reopen l" type="button" bind:this={reopenL} onclick={() => collapse('l', false)}>
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5l5 5-5 5" /></svg>Layers
           </button>
         {/if}
-        {#if rightClosed}
+        {#if rightClosed && hasSel}
           <button class="reopen r" type="button" bind:this={reopenR} onclick={() => collapse('r', false)}>
             Selection<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5l-5 5 5 5" /></svg>
           </button>
@@ -92,8 +99,8 @@
       <CompareDock />
     </div>
 
-    <aside class="x-panel x-right" aria-label="Selection">
-      <SelectionPanel oncollapse={() => collapse('r', true)} />
+    <aside class="x-panel x-right" aria-label="Selection" inert={rightClosed || (!hasSel && ui.mtab !== 'selection')}>
+      <div class="x-right-in"><SelectionPanel oncollapse={() => collapse('r', true)} /></div>
     </aside>
 
     <div class="m-tabs" role="tablist" aria-label="Explorer panels">
@@ -121,7 +128,6 @@
   .x-app.lc { grid-template-columns: 0 minmax(0, 1fr) 384px; }
   .x-app.rc { grid-template-columns: 280px minmax(0, 1fr) 0; }
   .x-app.lc.rc { grid-template-columns: 0 minmax(0, 1fr) 0; }
-  .x-app.lc .x-left, .x-app.rc .x-right { display: none; }
   /* position: relative keeps absolutely positioned children (screen-reader text) inside the scroller. */
   .x-panel { position: relative; background: var(--x-panel); min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #cdd3d8 transparent; }
   .x-left { grid-column: 1; grid-row: 1; border-right: 1px solid var(--x-line); display: flex; flex-direction: column; min-width: 0; }
@@ -135,6 +141,31 @@
   .reopen.r { right: 12px; }
   .m-tabs { display: none; }
   .m-hint { display: none; }
+  .hint-m { display: none; }
+
+  /* Desktop: panels slide. A closed panel keeps its content at full width and is clipped,
+     so nothing reflows while the column opens or closes. */
+  @media (min-width: 761px) {
+    .x-app { transition: grid-template-columns 300ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+    .x-app.nosel { grid-template-columns: 280px minmax(0, 1fr) 0; }
+    .x-app.nosel.lc { grid-template-columns: 0 minmax(0, 1fr) 0; }
+    .x-app.lc .x-left { border-right-width: 0; }
+    .x-app.rc .x-right, .x-app.nosel .x-right { border-left-width: 0; }
+    .x-left { overflow-x: hidden; }
+    .x-left > :global(*) { min-width: 280px; }
+    .x-right { display: flex; justify-content: flex-end; align-items: flex-start; overflow-x: hidden; }
+    .x-right-in { flex: none; width: 384px; }
+    .m-hint { display: block; position: absolute; z-index: 2; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 16px; background: var(--x-panel); border: 1px solid var(--x-line-2); box-shadow: 0 1px 4px rgba(16, 24, 32, 0.1); font-size: 13px; color: var(--x-text); white-space: nowrap; pointer-events: none; }
+  }
+  @media (min-width: 761px) and (max-width: 1100px) {
+    .x-app.nosel { grid-template-columns: 248px minmax(0, 1fr) 0; }
+    .x-app.nosel.lc { grid-template-columns: 0 minmax(0, 1fr) 0; }
+    .x-right-in { width: 336px; }
+    .x-left > :global(*) { min-width: 248px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .x-app { transition: none !important; }
+  }
 
   /* Shared panel parts. */
   .x-view :global(.p-head) { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--x-line); position: sticky; top: 0; background: var(--x-panel); z-index: 2; }
@@ -177,5 +208,7 @@
     .m-tabs .tab[aria-selected='true'] { color: var(--x-text); border-bottom-color: var(--x-accent); }
     .x-view :global(.p-head) { display: none; }
     .reopen { display: none; }
+    .hint-d { display: none; }
+    .hint-m { display: inline; }
   }
 </style>
