@@ -33,7 +33,7 @@
         </div>
       </div>
 
-      <p class="lead">Plants differ widely in their leaves, wood, roots, and internal structure, and those differences shape how they grow, use water, and survive drought. Global maps of these characteristics exist, but each location gets a single average value, hiding the variety of plants growing there. Two places can share the same average while one holds a uniform plantation and the other a mixed forest.</p>
+      <p class="lead">Plants differ widely in their leaves, wood, roots, and internal structure, and those differences shape how they grow, use water, and survive drought. Global maps of these characteristics exist, but most trait products present only the community-weighted mean trait value, which can obscure the diversity of functional strategies present in the local community. Two places can share the same average while one holds a uniform plantation and the other a mixed forest.</p>
 
       <figure class="figure" aria-labelledby="figcap">
         <div class="fig-panels">
