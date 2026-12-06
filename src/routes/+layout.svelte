@@ -44,7 +44,12 @@
   <a class="skip" href="#main" onclick={skip}>Skip to content</a>
   <header class="topbar">
     <div class="tb-inner">
-      <a class="brand" href={resolve('/')}>Plant Trait Atlas</a>
+      <a class="brand" href={resolve('/')}>
+        <svg class="mark" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+          <path d="M1.5 15 C7 15 8.5 5 12.5 5 C16.5 5 18 15 30.5 15 Z" fill="#8cc69f" />
+          <path d="M1.5 21 C7 21 7.5 11 10.5 11 C13 11 13.5 15.5 15.5 15.5 C17.5 15.5 18.5 9.5 22 9.5 C26 9.5 26.5 21 30.5 21 Z" fill="#2f8a6c" />
+          <path class="mark-front" d="M1.5 27 C10 27 12.5 15 18 15 C23 15 24.5 27 30.5 27 Z" />
+        </svg>Plant Trait Atlas</a>
       <nav class="nav" aria-label="Main">
         {#each NAV as [id, name, href] (id)}
           <a {href} aria-current={section === id ? 'page' : undefined}>{name}</a>
@@ -82,6 +87,10 @@
   .tb-inner { max-width: 1200px; margin: 0 auto; height: 56px; display: flex; align-items: center; gap: 32px; padding: 0 var(--gutter-r) 0 var(--gutter); }
   .brand { font-weight: 600; font-size: 17px; color: var(--text); text-decoration: none; letter-spacing: -0.01em; white-space: nowrap; }
   .brand:hover { color: var(--text); }
+  .brand { display: inline-flex; align-items: center; gap: 8px; }
+  .mark { flex: none; display: block; }
+  .mark-front { fill: var(--accent); }
+  .shell.explore .mark-front { fill: #23598c; }
   .nav { display: flex; gap: 4px; height: 100%; }
   .nav a { display: flex; align-items: center; padding: 0 12px; color: var(--text-2); text-decoration: none; font-size: 15px; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .nav a:hover { color: var(--text); }
