@@ -39,7 +39,7 @@
         </div>
       </div>
 
-      <p class="lead">Plants differ widely in their leaves, wood, roots, and internal structure, and those differences shape how they grow, use water, and survive drought. Global maps of these characteristics exist, but most trait products present only the community-weighted mean trait value, which can obscure the diversity of functional strategies present in the local community. Two communities can share the same mean trait value yet differ widely in how that trait is distributed.</p>
+      <p class="lead">Plants differ widely in their leaves, wood, roots, and internal structure, and those differences shape how they grow, use water, and survive drought. Global maps of these plant traits exist, but most trait products present only the community-weighted mean trait value, which can obscure the diversity of functional strategies present in the local community. Two communities can share the same mean trait value yet differ widely in how that trait is distributed.</p>
 
       <figure class="figure" aria-labelledby="figcap">
         <div
@@ -55,7 +55,7 @@
       </figure>
 
       <h2>The maps</h2>
-      <p>We built global maps, at one-kilometer detail, describing the full range of each characteristic within a location. They cover 37 characteristics, built by linking millions of plant sightings, contributed largely by volunteer naturalists and expert field surveyors, to laboratory measurements, then relating these to climate and satellite data.</p>
+      <p>We predict the full distribution of 37 plant traits in every 1 km cell worldwide. A neural network learns these distributions from millions of plant observations linked to trait measurements, using climate and satellite data as predictors.</p>
 
       <h2 id="abstract">Abstract</h2>
       <p class="abstract-title">Crowdsourced biodiversity monitoring resolves plant trait distributions globally</p>
@@ -69,7 +69,7 @@
       </div>
       <button class="linkbtn" type="button" aria-expanded={full} aria-controls="absMore" onclick={() => (full = !full)}>{full ? 'Show less' : 'Read the full abstract'}</button>
 
-      <p class="explore-line"><a href={resolve('explore/')}>Open the Explorer</a> to compare a 10 km cell with its ecoregion and biome, trait by trait.</p>
+      <p class="explore-line"><a href={resolve('explore/')}>Open the Explorer</a> to compare plant trait distributions across biomes, ecoregions, and grid cells.</p>
 
       <p class="also">Also from this project: <a href={resolve('studies/trait-maps-2026/')}>Global plant trait maps, published in Nature Communications (2026)</a></p>
     </article>
