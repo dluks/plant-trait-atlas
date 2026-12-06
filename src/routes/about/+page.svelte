@@ -13,7 +13,7 @@
   <div class="narrow">
     <div class="data-block">
       <h2>Team</h2>
-      <p>Daniel Lusk, Sophie Wolf, Clemens Mosig, Negin Katal, Carsten F. Dormann, Teja Kattenborn, Jens Kattge, Helge Bruelheide, Gabriella Damasceno</p>
+      <p>Daniel Lusk, Sophie Wolf, Clemens Mosig, Carsten F. Dormann, Teja Kattenborn, Jens Kattge, Helge Bruelheide, Gabriella Damasceno, Negin Katal</p>
       <p class="muted small">University of Freiburg · Leipzig University · Max Planck Institute for Biogeochemistry · German Centre for Integrative Biodiversity Research (iDiv) Halle-Jena-Leipzig · Martin Luther University Halle-Wittenberg</p>
     </div>
     <div class="data-block">
