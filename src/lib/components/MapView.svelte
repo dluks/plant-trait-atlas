@@ -15,7 +15,7 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { onMount, tick, untrack } from 'svelte';
   import { Protocol } from 'pmtiles';
-  import { colorOf, DATA_URL, pinIndex, select, source, tiles, togglePin, ui, view } from '#lib/app.svelte.ts';
+  import { colorOf, DATA_URL, isPhone, pinIndex, select, source, tiles, togglePin, ui, view } from '#lib/app.svelte.ts';
   import { tileLayerId } from '#lib/data/tiles.ts';
   import type { RegionScheme } from '#lib/data/source.ts';
   import { expand, title, type Row } from '#lib/load.ts';
@@ -40,10 +40,12 @@
   const latOf = (y: number) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90;
   function frame(): { center: [number, number]; zoom: number } {
     const w = Math.max(120, container.clientWidth - 2 * FRAME.pad);
-    const h = Math.max(120, container.clientHeight - 2 * FRAME.pad);
+    // On phones the bottom sheet covers part of the map: fit the world above it.
+    const inset = untrack(() => ui.sheetInset);
+    const h = Math.max(120, container.clientHeight - inset - 2 * FRAME.pad);
     const fitLat = (s: number, n: number) => Math.log2((h * 2 * Math.PI) / (512 * (mercY(n) - mercY(s))));
     const fitLon = (deg: number) => Math.log2((w * 360) / (512 * deg));
-    const phone = matchMedia('(max-width: 760px)').matches;
+    const phone = isPhone();
     const zoom = phone
       ? Math.max(fitLat(-75, 84), Math.min(fitLat(FRAME.south, FRAME.north), fitLon(FRAME.phoneMinLon)))
       : Math.min(fitLat(FRAME.south, FRAME.north), fitLon(FRAME.east - FRAME.west));
@@ -170,7 +172,7 @@
     const sel = cellAt(((lng + 540) % 360) - 180, lat);
     if (source.preview && !(await regionAt('biome', sel.lon, sel.lat))) return false;
     select(sel);
-    if (matchMedia('(max-width: 760px)').matches) ui.mtab = 'selection';
+    if (isPhone()) ui.mtab = 'selection';
     return true;
   }
 
@@ -388,6 +390,32 @@
     );
   });
 
+  // Phones: as the sheet rises, keep the default frame above it, or the selected cell in view.
+  $effect(() => {
+    const inset = ui.sheetInset;
+    const m = map;
+    if (!m || !styled) return;
+    if (!userMoved) {
+      m.easeTo({ ...frame(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 250 });
+      return;
+    }
+    const s = untrack(() => view.selection);
+    if (s?.kind !== 'cell') return;
+    const p = m.project([s.lon, s.lat]);
+    const { clientWidth: w, clientHeight: h } = container;
+    if (p.x < 16 || p.x > w - 16 || p.y < 60 || p.y > h - inset - 16) m.easeTo({ center: [s.lon, s.lat], offset: [0, -inset / 2 + 24], duration: 400 });
+  });
+  // The phone's example: fly to the selected cell, above the sheet.
+  $effect(() => {
+    if (!ui.flyCell || !map) return;
+    const m = map;
+    const s = untrack(() => view.selection);
+    if (s?.kind !== 'cell') return;
+    userMoved = true;
+    const inset = container.clientHeight * 0.56;
+    m.flyTo({ center: [s.lon, s.lat], zoom: Math.max(m.getZoom(), 4), offset: [0, -inset / 2 + 24], duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1400 });
+  });
+
   // A region chosen from a list: fit the map to it, unless it spans the world.
   $effect(() => {
     if (!ui.reveal || !map) return;
@@ -399,7 +427,10 @@
       const quick = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600;
       userMoved = true;
       if (b[2] - b[0] > 300) m.easeTo({ ...frame(), duration: quick });
-      else m.fitBounds(b, { padding: 48, maxZoom: 5, duration: quick });
+      else {
+        const inset = untrack(() => ui.sheetInset);
+        m.fitBounds(b, { padding: inset ? { top: 64, left: 24, right: 24, bottom: inset + 24 } : 48, maxZoom: 5, duration: quick });
+      }
     });
   });
 
@@ -508,10 +539,9 @@
   .mk { font-weight: 500; }
   .mn { color: var(--x-text-2); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .full { margin: 4px 10px 6px; font-size: 12px; color: #9a5200; }
-  @media (max-width: 760px) {
-    .map-ctrl { bottom: 8px; right: 8px; flex-direction: row; }
-    .map-ctrl button { width: 34px; height: 34px; }
-    .map-ctrl button + button { border-top: 0; border-left: 1px solid var(--x-line-2); }
+  @media (max-width: 760px), (max-height: 520px) and (max-width: 1100px) {
+    .map-ctrl { top: 10px; right: 10px; bottom: auto; border-radius: 10px; box-shadow: 0 1px 4px rgba(16, 24, 32, 0.14); }
+    .map-ctrl button { width: 44px; height: 44px; }
     .coords { display: none; }
   }
 </style>

@@ -5,7 +5,12 @@
   import { GROUPS, TRAITS } from '#lib/data/traits.ts';
   import { isRegionLayer, type Layer } from '#lib/selection.ts';
 
-  let { oncollapse }: { oncollapse?: () => void } = $props();
+  let { oncollapse, compact = false }: { oncollapse?: () => void; compact?: boolean } = $props();
+  // Phones keep the expert layers one tap away, unless one of them is showing.
+  let moreOpen = $state(false);
+  $effect(() => {
+    if (DERIVED.some(([id]) => id === view.layer)) moreOpen = true;
+  });
 
   const DERIVED: [Layer, string][] = [
     ['pca', 'PCA (PC1 × PC2)'],
@@ -61,10 +66,19 @@
       {/each}
     </select>
   </div>
-  <h3 class="gap">Derived</h3>
-  {#each DERIVED as [id, name] (id)}
-    <label class="radio"><input type="radio" name="layer" value={id} bind:group={view.layer} />{name}</label>
-  {/each}
+  {#if compact}
+    <details class="more" bind:open={moreOpen}>
+      <summary>More layers: PCA, diversity, AOA</summary>
+      {#each DERIVED as [id, name] (id)}
+        <label class="radio"><input type="radio" name="layer" value={id} bind:group={view.layer} />{name}</label>
+      {/each}
+    </details>
+  {:else}
+    <h3 class="gap">Derived</h3>
+    {#each DERIVED as [id, name] (id)}
+      <label class="radio"><input type="radio" name="layer" value={id} bind:group={view.layer} />{name}</label>
+    {/each}
+  {/if}
 </div>
 
 <div class="p-sec" aria-live="polite">
@@ -135,6 +149,11 @@
 </p>
 
 <style>
+  .more { margin-top: 12px; }
+  .more summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--x-accent); list-style: none; }
+  .more summary::-webkit-details-marker { display: none; }
+  .more summary::before { content: ''; width: 7px; height: 7px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; transform: rotate(-45deg); margin: 0 6px 0 2px; transition: transform 150ms; }
+  .more[open] summary::before { transform: rotate(45deg); }
   .gap { margin-top: 16px !important; }
   .sel-wrap { margin: 8px 0 4px 26px; }
   .sel-wrap.dim { opacity: 0.7; }

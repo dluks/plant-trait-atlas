@@ -12,7 +12,21 @@
   import LineKey from './LineKey.svelte';
   import LoadingChart from './LoadingChart.svelte';
 
-  let { oncollapse }: { oncollapse?: () => void } = $props();
+  let { oncollapse, compact = false }: { oncollapse?: () => void; compact?: boolean } = $props();
+
+  // Phones: one line naming the place above the chart, and arrows to step through the traits.
+  const place = $derived.by(() => {
+    const cell = ui.rows.find((r) => r.role === 'cell');
+    const eco = ui.rows.find((r) => r.role === 'ecoregion');
+    const first = ui.rows[0];
+    if (!first) return { name: '', sub: '' };
+    if (cell) return { name: eco ? title(eco.sel) : title(cell.sel), sub: eco ? title(cell.sel) : '' };
+    return { name: title(first.sel), sub: ROLE_LABEL[first.role] };
+  });
+  function stepTrait(d: 1 | -1) {
+    const i = TRAITS.findIndex((t) => t.id === focus);
+    openTrait(TRAITS[(i + d + TRAITS.length) % TRAITS.length].id);
+  }
 
   // Histograms of every row, by selection key (undefined while loading, null for no data).
   const data: Record<string, Loaded | null | undefined> = $state({});
@@ -154,7 +168,13 @@
   </div>
 
   <div class="p-sec focus" bind:this={focusSec}>
+    {#if compact}
+      <p class="m-place"><span class="pn">{place.name}</span>{#if place.sub}<span class="ps">{place.sub}</span>{/if}</p>
+    {/if}
     <div class="focus-head">
+      {#if compact}
+        <button class="x-btn-icon step" type="button" aria-label="Previous trait" onclick={() => stepTrait(-1)}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 5l-5 5 5 5" /></svg></button>
+      {/if}
       <label class="sr-only" for="focusSel">Trait</label>
       <select class="x-select" id="focusSel" value={focus} onchange={(e) => openTrait(e.currentTarget.value)}>
         {#each GROUPS as g (g)}
@@ -163,7 +183,11 @@
           </optgroup>
         {/each}
       </select>
-      <ChartToggle />
+      {#if compact}
+        <button class="x-btn-icon step" type="button" aria-label="Next trait" onclick={() => stepTrait(1)}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 5l5 5-5 5" /></svg></button>
+      {:else}
+        <ChartToggle />
+      {/if}
     </div>
     <div class="focus-chart" bind:clientWidth={focusW}>
       {#if status.ready}
@@ -197,7 +221,9 @@
       {/if}
     </div>
     {#if loadingRows.length && seriesFor(focus, null).length}<p class="more"><span class="spin" aria-hidden="true"></span>Loading {loadingRows.map((r) => ROLE_LABEL[r.role].toLowerCase()).join(' and ')}</p>{/if}
-    {#if view.chart === 'curves' && ui.rows.length}<p class="smooth-note">Smoothed from 20 bins.</p>{/if}
+    {#if compact}
+      <div class="m-toggle">{#if view.chart === 'curves' && ui.rows.length}<p class="smooth-note">Smoothed from 20 bins.</p>{/if}<ChartToggle /></div>
+    {:else if view.chart === 'curves' && ui.rows.length}<p class="smooth-note">Smoothed from 20 bins.</p>{/if}
     {#if status.ready}
       {@const stats = ui.rows.flatMap((r) => { const t = dataOf(r)?.traits[focus]; return t ? [{ r, s: summarise(t.p, source.edges(focus)) }] : []; })}
       {#if stats.length}
@@ -243,6 +269,13 @@
 
 <style>
   .empty { color: var(--x-text-2); margin: 0 0 12px; }
+  .m-place { margin: 0 0 10px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .pn { font-size: 16px; font-weight: 600; color: var(--x-text); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ps { font-size: 13px; color: var(--x-text-2); }
+  .step { width: 40px !important; height: 40px !important; border: 1px solid var(--x-line-2) !important; flex: none; }
+  .step svg { width: 18px; height: 18px; }
+  .m-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+  .m-toggle .smooth-note { margin: 0; }
   .small-label { display: block; font-size: 14px; color: var(--x-text-2); margin: 0 0 6px; }
   .sel-rows { list-style: none; margin: 0; padding: 0; }
   .sel-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px; margin: 0 -8px; border-radius: 6px; }

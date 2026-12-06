@@ -5,6 +5,7 @@
   import type { Snippet } from 'svelte';
 
   let { children }: { children: Snippet } = $props();
+  let menuOpen = $state(false);
 
   const route = $derived(page.route.id ?? '');
   const isExplore = $derived(route === '/explore');
@@ -40,6 +41,8 @@
   }
 </script>
 
+<svelte:window onclick={(e) => { if (menuOpen && !(e.target as Element).closest('.m-menu')) menuOpen = false; }} />
+
 <div class="shell" class:explore={isExplore}>
   <a class="skip" href="#main" onclick={skip}>Skip to content</a>
   <header class="topbar">
@@ -55,6 +58,18 @@
           <a {href} aria-current={section === id ? 'page' : undefined}>{name}</a>
         {/each}
       </nav>
+      {#if isExplore}
+        <details class="m-menu" bind:open={menuOpen}>
+          <summary aria-label="Menu">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" /></svg>
+          </summary>
+          <nav class="m-nav" aria-label="Main">
+            {#each NAV as [id, name, href] (id)}
+              <a {href} aria-current={section === id ? 'page' : undefined} onclick={() => (menuOpen = false)}>{name}</a>
+            {/each}
+          </nav>
+        </details>
+      {/if}
       {#if !isExplore}
         <div class="tb-right">
           <button class="icon-btn" type="button" aria-label="Switch color theme" onclick={toggleTheme}>
@@ -122,6 +137,22 @@
   .shell.explore .nav a:hover, .shell.explore .nav a[aria-current='page'] { color: #1a2229; }
   .shell.explore .nav a[aria-current='page'] { border-bottom-color: #23598c; }
   .shell.explore :global(:focus-visible) { outline-color: #23598c; }
+
+  /* Explorer on phones: one slim bar, the site links behind a menu, so the map gets the screen. */
+  .m-menu { display: none; position: relative; margin-left: auto; }
+  .m-menu summary { list-style: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #1a2229; cursor: pointer; }
+  .m-menu summary::-webkit-details-marker { display: none; }
+  .m-menu summary svg { width: 22px; height: 22px; }
+  .m-menu[open] summary { background: #f1f3f5; }
+  .m-nav { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; min-width: 180px; padding: 6px; background: #ffffff; border: 1px solid #e2e6e9; border-radius: 10px; box-shadow: 0 6px 24px rgba(16, 24, 32, 0.16); display: flex; flex-direction: column; }
+  .m-nav a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 6px; color: #1a2229; text-decoration: none; font-size: 16px; }
+  .m-nav a[aria-current='page'] { font-weight: 600; color: #23598c; }
+  @media (max-width: 760px), (max-height: 520px) and (max-width: 1100px) {
+    .shell.explore .tb-inner { height: 52px; flex-wrap: nowrap; padding-top: 0; gap: 12px; }
+    .shell.explore .nav { display: none; }
+    .shell.explore .m-menu { display: block; order: 2; }
+    .shell.explore .brand { line-height: normal; }
+  }
 
   .footer { border-top: 1px solid var(--rule); padding: 24px 0 40px; font-size: 13px; color: var(--text-2); }
   .footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 32px; justify-content: space-between; }

@@ -41,8 +41,21 @@ export const ui = $state({
   /** the selection as the panel lists it: a cell with its ecoregion and biome, and so on */
   rows: [] as { role: Role; sel: Selection }[],
   /** bumped when a region is chosen from a list, so the map moves to show it */
-  reveal: 0
+  reveal: 0,
+  /** phone layout: how far the bottom sheet is pulled up */
+  sheet: 'peek' as 'peek' | 'half' | 'full',
+  /** phone layout: map pixels the sheet covers at the bottom, so the map keeps its subject above it */
+  sheetInset: 0,
+  /** bumped to fly the map to the selected cell (the phone's example) */
+  flyCell: 0
 });
+
+/** The phone layout: narrow screens, and phones held sideways. */
+export const PHONE_QUERY = '(max-width: 760px), (max-height: 520px) and (max-width: 1100px)';
+export const isPhone = () => typeof matchMedia !== 'undefined' && matchMedia(PHONE_QUERY).matches;
+
+/** The example place offered to first-time visitors on phones: the Croatian cell from the home page figure. */
+export const EXAMPLE_CELL = { kind: 'cell', lon: 15.884, lat: 44.248 } as const;
 
 /**
  * The web store's base URL is set at build time (VITE_DATA_URL); without it

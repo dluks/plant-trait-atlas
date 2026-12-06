@@ -149,11 +149,14 @@
   .mu { color: var(--x-text-3); font-weight: 400; }
   .dock-empty { grid-column: 1 / -1; margin: 0; color: var(--x-text-2); }
   .dock-note { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--x-text-3); }
-  @media (max-width: 760px) {
+  @media (max-width: 760px), (max-height: 520px) and (max-width: 1100px) {
     .dock-head { flex-wrap: wrap; flex: none; padding: 12px 16px 8px; }
     .chips { flex-basis: 100%; order: 3; }
-    /* Two chips a row, the kind above the name. */
-    .chip { gap: 6px; padding-left: 10px; height: auto; min-height: 40px; flex: 0 1 calc(50% - 3px); max-width: calc(50% - 3px); min-width: 0; border-radius: 8px; }
+    /* One chip a row, the kind above the full name. */
+    .x-dock { border-top: 0; }
+    .dock-head > h2 { display: none; }
+    .chip { gap: 6px; padding-left: 10px; height: auto; min-height: 44px; flex: 1 1 100%; max-width: 100%; min-width: 0; border-radius: 8px; white-space: normal; }
+    .chip button { width: 36px; height: 36px; border-radius: 18px; }
     .ct { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; padding: 3px 0; }
     .ck { font-size: 11px; }
     .cl { max-width: none; }
