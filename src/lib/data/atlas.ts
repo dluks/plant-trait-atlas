@@ -99,7 +99,7 @@ export function atlasSource(base: string): DataSource {
       meta.traits.forEach((t, i) => {
         traits[t.id] = { p: Array.from(data.subarray(i * BINS, (i + 1) * BINS), (v) => v / SCALE) };
       });
-      const result: CellResult = { lon, lat, row, col, aoa: { broad, hydraulic }, traits };
+      const result: CellResult = { lon, lat, row, col, aoa: { broad, hydraulic }, nCells: n, traits };
       if (eco && ecoNames.has(eco)) result.ecoregion = { id: String(eco), name: ecoNames.get(eco)! };
       return result;
     },

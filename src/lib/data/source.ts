@@ -9,6 +9,8 @@ export interface CellResult {
   col: number;
   /** percent (0-100) of the cell's 1 km cells inside the broad AOA (TRY traits) and the hydraulic AOA */
   aoa: { broad: number; hydraulic: number };
+  /** number of predicted 1 km cells inside this coarser cell, when the store records it */
+  nCells?: number;
   /** the Olson ecoregion covering most of the cell */
   ecoregion?: { id: string; name: string };
   traits: Record<string, TraitBins>;

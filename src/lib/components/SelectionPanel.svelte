@@ -3,7 +3,7 @@
   import { colorOf, dashOf, focusTrait, openTrait, pin, pinIndex, select, selectAndShow, source, status, togglePin, ui, unitOf, view } from '#lib/app.svelte.ts';
   import { BIOMES } from '#lib/data/biomes.ts';
   import { summarise } from '#lib/data/histogram.ts';
-  import type { RegionResult } from '#lib/data/source.ts';
+  import type { CellResult, RegionResult } from '#lib/data/source.ts';
   import { GROUPS, TRAITS } from '#lib/data/traits.ts';
   import { fmt, isCell, load, title, type Loaded } from '#lib/load.ts';
   import { GLOBAL_COLOR, MAX_PINS, ROLE_LABEL, selectionKey, type Role } from '#lib/selection.ts';
@@ -69,12 +69,15 @@
     const d = r && dataOf(r);
     return d && isCell(d) ? d : null;
   });
-  const aoaText = (share: number) => (share >= 100 ? 'Inside AOA' : share <= 0 ? 'Outside AOA' : `${Math.round(share)}% inside AOA`);
+  // A 10 km cell combines up to 100 cells of the 1 km map, so it can lie partly inside the AOA.
+  const aoaText = (share: number) => (share >= 100 ? 'Inside AOA' : share <= 0 ? 'Outside AOA' : 'Partly outside AOA');
+  const ofCells = (d: CellResult) => (d.nCells ? `${num(d.nCells)} cells` : 'cells');
+  const aoaShare = (share: number) => (share <= 0 ? 'None' : `${num(share)}%`);
   const num = (v: number) => Math.round(v).toLocaleString('en-US');
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   function rowNote(d: Loaded | null | undefined): string | undefined {
     if (!d) return undefined;
-    if (isCell(d)) return `Area of applicability: ${num(d.aoa.broad)}% inside for TRY traits, ${num(d.aoa.hydraulic)}% for hydraulic traits`;
+    if (isCell(d)) return `This 10 km cell combines ${ofCells(d)} of the 1 km map. Share of them inside the area of applicability (AOA): ${num(d.aoa.broad)}% for TRY traits, ${num(d.aoa.hydraulic)}% for hydraulic traits.`;
     if (source.preview) return undefined;
     const r = d as RegionResult;
     return `${num(r.nCells)} cells, ${num(r.areaKm2)} km². Outside the AOA and left out of the mean: ${pct(r.excludedShare.broad)} for TRY traits, ${pct(r.excludedShare.hydraulic)} for hydraulic traits.`;
@@ -156,6 +159,9 @@
         </li>
       {/each}
     </ul>
+    {#if cellData && cellData.aoa.broad < 100}
+      <p class="aoa-note">This 10 km cell spans {ofCells(cellData)} of the 1 km map. {aoaShare(cellData.aoa.broad)} of them are inside the area of applicability (AOA) for TRY traits.</p>
+    {/if}
     {#if full}<p class="full-note">Compare is full (4 of 4). Remove a pin to add another.</p>{/if}
     <div class="actions">
       {#if ui.rows.length > 1}
@@ -247,7 +253,7 @@
         <div class="grp">
           <h4>{g}</h4>
           {#if TRAITS.find((t) => t.group === g)?.hydraulic && cellData && cellData.aoa.hydraulic < 100}
-            <p class="grp-note warn">This cell is {aoaText(cellData.aoa.hydraulic).toLowerCase()} for hydraulic traits.</p>
+            <p class="grp-note warn">{aoaShare(cellData.aoa.hydraulic)} of this cell's 1 km cells are inside the AOA for hydraulic traits.</p>
           {/if}
           <div class="minis" bind:clientWidth={null, (w) => { if (gi === 0 && w) gridW = w; }}>
             {#each TRAITS.filter((t) => t.group === g) as t (t.id)}
@@ -286,6 +292,7 @@
   .nt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .badge { flex: none; font-size: 12px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: #e3f1ea; color: #1f5a3c; font-weight: 500; }
   .badge { display: inline-flex; align-items: center; gap: 4px; }
+  .aoa-note { margin: 2px 0 10px; font-size: 13px; line-height: 1.45; color: #8a4600; }
   .badge.out { background: #fff4dc; color: #8a4600; box-shadow: inset 0 0 0 1px #f0c987; font-weight: 600; }
   .badge svg { width: 12px; height: 12px; color: #c26a00; }
   .grp-note.warn { color: #8a4600; }
