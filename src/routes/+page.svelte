@@ -55,7 +55,7 @@
       </figure>
 
       <h2>The maps</h2>
-      <p>We predict the full distribution of 37 plant traits in every 1 km cell worldwide. A neural network learns these distributions from millions of plant observations linked to trait measurements, using climate and satellite data as predictors.</p>
+      <p>We predict the full distribution of 37 plant traits in every 1 km cell worldwide. A neural network learns these distributions from millions of plant observations linked to trait measurements, using climate and satellite data as predictors. We validate the predictions against vegetation surveys the model never saw, from regions held out of training.</p>
 
       <h2 id="abstract">Abstract</h2>
       <p class="abstract-title">Crowdsourced biodiversity monitoring resolves plant trait distributions globally</p>
