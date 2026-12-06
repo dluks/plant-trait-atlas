@@ -21,7 +21,7 @@
   <meta property="og:image" content="{SITE}/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Two schematic histograms of plant height with the same mean: a uniform plantation and a mixed forest." />
+  <meta property="og:image:alt" content="Predicted plant height in two 1 km cells with the same mean (4.97 m): small plants and tall trees with little between in Croatia, a broader spread in the Eastern Cape, South Africa." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content={title} />
   <meta name="twitter:description" content={description} />

@@ -90,4 +90,5 @@ Code:
   edges are log spaced (for the "log scale" axis note).
 - `src/lib/components/`: `MapView` (MapLibre map, PMTiles layers, outlines and
   markers), `LayersPanel`, `SelectionPanel`, `CompareDock`, `Histogram`,
-  `ChartToggle` (Curves or Bins), `LineKey`, and `Schematic` (the study page figure).
+  `ChartToggle` (Curves or Bins), `LineKey`, and `CellPair` (the home page figure: the two poster cells in
+  `src/lib/data/hook-cells.ts`).

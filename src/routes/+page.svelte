@@ -2,7 +2,13 @@
   import Meta from '#lib/components/Meta.svelte';
   import { resolve } from '$app/paths';
   import { tick } from 'svelte';
-  import Schematic from '#lib/components/Schematic.svelte';
+  import CellPair from '#lib/components/CellPair.svelte';
+  import { HOOK_CELLS } from '#lib/data/hook-cells.ts';
+  import { smoothHistogram } from '#lib/data/smooth.ts';
+  import { shareTicks } from '#lib/ticks.ts';
+
+  // One y axis for both panels, so their heights compare.
+  const yticks = shareTicks(Math.max(...HOOK_CELLS.flatMap((c) => [...c.p, ...smoothHistogram(c.p).y])), 3);
 
   let full = $state(false);
 
@@ -36,11 +42,16 @@
       <p class="lead">Plants differ widely in their leaves, wood, roots, and internal structure, and those differences shape how they grow, use water, and survive drought. Global maps of these characteristics exist, but most trait products present only the community-weighted mean trait value, which can obscure the diversity of functional strategies present in the local community. Two communities can share the same mean trait value yet differ widely in how that trait is distributed.</p>
 
       <figure class="figure" aria-labelledby="figcap">
-        <div class="fig-panels">
-          <div><p class="ftitle">Uniform plantation</p><Schematic kind="uniform" /></div>
-          <div><p class="ftitle">Mixed forest</p><Schematic kind="mixed" /></div>
+        <div
+          class="fig-panels"
+          role="img"
+          aria-label="Two histograms of predicted plant height with the same mean of 4.97 m. In Croatia the plants fall into two groups, small plants under 1 m and trees above 10 m, with little in between. In the Eastern Cape, South Africa, heights spread broadly from under 1 m to about 5 m, with a second peak near 12 m."
+        >
+          {#each HOOK_CELLS as c (c.name)}
+            <div><p class="ftitle">{c.name}</p><p class="fsub">{c.biome}</p><CellPair cell={c} {yticks} /></div>
+          {/each}
         </div>
-        <figcaption class="figcap" id="figcap">Schematic with hypothetical values. Both communities have a mean plant height of 12 m. A map of means shows them as identical; the atlas maps the full distribution.</figcaption>
+        <figcaption class="figcap" id="figcap">Predicted plant height in two 1 km cells with the same mean (4.97 m).</figcaption>
       </figure>
 
       <h2>The maps</h2>
@@ -103,7 +114,8 @@
   .poster-compact p + p { margin-top: 4px; color: var(--text-2); }
   .figure { margin: 40px 0 8px; }
   .fig-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-  .ftitle { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+  .ftitle { font-size: 14px; font-weight: 600; margin: 0; }
+  .fsub { font-size: 13px; color: var(--text-2); margin: 0 0 10px; }
   @media (max-width: 980px) {
     .poster-compact { display: block; }
   }
