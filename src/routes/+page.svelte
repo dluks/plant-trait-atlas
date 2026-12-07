@@ -55,17 +55,18 @@
       </figure>
 
       <h2>The maps</h2>
-      <p>We predict the full distribution of 37 plant traits in every 1 km cell worldwide. A neural network learns these distributions from millions of plant observations linked to trait measurements, using climate and satellite data as predictors. We validate the predictions against vegetation surveys the model never saw, from regions held out of training. Averaged by biome, predicted and observed distributions overlap by 86–97%. Within single 1 km cells, the median overlap is 58%.</p>
+      <p>We predict the full distribution of 37 plant traits in every 1 km cell worldwide. A neural network learns these distributions from millions of plant observations linked to trait measurements, using climate and satellite data as predictors. We validate the predictions against vegetation surveys the model never saw, from regions held out of training. Averaged by biome, predicted and observed distributions overlap by 86–99%. Within single 1 km cells, the median overlap is 58%.</p>
 
       <h2 id="abstract">Abstract</h2>
       <p class="abstract-title">Crowdsourced biodiversity monitoring resolves plant trait distributions globally</p>
-      <p class="muted small">As submitted to the AGU 2026 Annual Meeting.</p>
+      <p class="muted small">As submitted to the AGU 2026 Annual Meeting. Numbers marked * were updated after submission.</p>
       <p>Plant functional traits govern resource acquisition, stress tolerance, and carbon, water, and nutrient cycles, yet global understanding of functional diversity has largely been reduced to the community-weighted mean (CWM). Recent work combining citizen science species observations with remote sensing has improved CWM mapping, but such maps still fail to capture community-level trait distributions, leaving functional diversity patterns unresolved at global scale.</p>
       <div id="absMore" hidden={!full}>
         <p>Leveraging the growing volume of crowdsourced plant species occurrences worldwide, we mapped trait distributions as probability histograms for 37 plant traits (31 leaf, wood, root, and reproductive; 6 hydraulic) globally at 1 km scale by linking GBIF occurrences and sPlot vegetation surveys to TRY trait measurements. These were modeled from climate and remote sensing data and validated by spatial cross-validation against unseen vegetation surveys, with agreement summarized by biome to test transfer across vegetation types.</p>
-        <p>Histogram intersection (HI) between biome-mean predicted and observed distributions was 86-97%, whereas mean HI across grid cells within biomes was 50-59%; temperate and boreal forests ranked highest on both. Modeling histograms also improved CWM prediction: histogram-derived means outperformed per-trait CWM models for 23 traits, with R<sup>2</sup> improvement of 0.01-0.16. Each map carries an area-of-applicability mask and a cross-fold histogram-intersection variability layer as prediction quality indicators.</p>
+        <p>Histogram intersection (HI) between biome-mean predicted and observed distributions was 86–99%<sup class="upd">*</sup>, whereas mean HI across grid cells within biomes was 52–60%<sup class="upd">*</sup>; temperate broadleaf and mixed forests<sup class="upd">*</sup> ranked highest on both. Modeling histograms also improved CWM prediction: histogram-derived means outperformed per-trait CWM models for 23 traits, with R<sup>2</sup> improvement of 0.01-0.16. Each map carries an area-of-applicability mask and a cross-fold histogram-intersection variability layer as prediction quality indicators.</p>
         <p>Agreement is consistent across biomes despite large differences in sample size, suggesting that trait distribution patterns can be learned even where observations are sparse. The gap between biome-mean and grid-cell agreement separates large-scale trait structure, which the maps reproduce closely, from local detail, where model error and sampling noise in the reference histograms both contribute. Predicting all trait distributions jointly also outperforms independent per-trait CWM regression, suggesting that distributional detail may improve CWM estimation.</p>
         <p>The growing data treasure of crowdsourced biodiversity monitoring and Earth observation therefore enables prediction of within-community trait variation, yielding, to our knowledge, the first global maps of plant trait distributions.</p>
+        <p class="muted small fn"><sup>*</sup> Updated since the original submission to match the current maps. As submitted: 86-97%, 50-59%, and "temperate and boreal forests".</p>
       </div>
       <button class="linkbtn" type="button" aria-expanded={full} aria-controls="absMore" onclick={() => (full = !full)}>{full ? 'Show less' : 'Read the full abstract'}</button>
 
@@ -107,6 +108,8 @@
 </div>
 
 <style>
+  .upd { color: var(--accent); font-weight: 600; margin-left: 1px; }
+  .fn { margin-top: 8px; }
   .art-head { display: flex; flex-direction: column; }
   .art-head .btn-row { margin: 0 0 32px; }
   .poster-compact { display: none; font-size: 14px; line-height: 1.5; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 12px 0; margin: 0 0 24px; }
