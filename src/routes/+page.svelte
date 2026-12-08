@@ -27,7 +27,7 @@
       <div class="art-head">
         <p class="status">Manuscript in preparation</p>
         <h1>Beyond the mean: a global atlas of plant trait distributions</h1>
-        <p class="authors">Daniel Lusk<sup>1</sup>, Sophie Wolf<sup>2</sup>, Clemens Mosig<sup>2</sup>, Carsten F. Dormann<sup>1</sup>, Teja Kattenborn<sup>1</sup>, Jens Kattge<sup>3,4</sup>, Helge Bruelheide<sup>5,4</sup>, Gabriella Damasceno<sup>4,5</sup>, Negin Katal<sup>1</sup></p>
+        <p class="authors">Daniel Lusk<sup>1</sup>, Teja Kattenborn<sup>1</sup>, Sophie Wolf<sup>2</sup>, Clemens Mosig<sup>2</sup>, Carsten F. Dormann<sup>1</sup>, Jens Kattge<sup>3,4</sup>, Helge Bruelheide<sup>5,4</sup>, Gabriella Damasceno<sup>4,5</sup>, Negin Katal<sup>1</sup></p>
         <p class="affil"><sup>1</sup>University of Freiburg · <sup>2</sup>Leipzig University · <sup>3</sup>Max Planck Institute for Biogeochemistry · <sup>4</sup>German Centre for Integrative Biodiversity Research (iDiv) Halle-Jena-Leipzig · <sup>5</sup>Martin Luther University Halle-Wittenberg</p>
         <div class="poster-compact">
           <p><strong>AGU 2026 poster B41L-2148</strong> · Thu 10 Dec, 08:30–12:00 · Moscone South Poster Hall, San Francisco</p>
