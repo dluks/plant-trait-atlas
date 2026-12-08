@@ -15,7 +15,7 @@
       <div class="study-meta"><strong>In preparation</strong>AGU 2026 poster B41L-2148</div>
       <div>
         <h2><a href={resolve('/')}>Beyond the mean: a global atlas of plant trait distributions</a></h2>
-        <p>Lusk D., Wolf S., Mosig C., et al.</p>
+        <p>Lusk D., Kattenborn T., Wolf S., et al.</p>
         <p>Global maps of the full distribution of 37 plant traits at 1 km, beyond the community-weighted mean.</p>
         <div class="link-row"><a href={resolve('/')}>Study page</a><a href={resolve('explore/')}>Explorer</a></div>
       </div>
