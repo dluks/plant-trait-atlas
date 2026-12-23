@@ -75,6 +75,10 @@
   const aoaShare = (share: number) => (share <= 0 ? 'None' : `${num(share)}%`);
   const num = (v: number) => Math.round(v).toLocaleString('en-US');
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  // Fold disagreement tertiles among land cells: the lowest third agrees best.
+  const CV_LABEL = { low: 'good', moderate: 'fair', high: 'poor' } as const;
+  const CV_RANK = { low: 'in the lowest third', moderate: 'in the middle third', high: 'in the highest third' } as const;
+  const cvPct = (v: number) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
   function rowNote(d: Loaded | null | undefined): string | undefined {
     if (!d) return undefined;
     if (isCell(d)) return `This 10 km cell combines ${ofCells(d)} of the 1 km map. Share of them inside the area of applicability (AOA): ${num(d.aoa.broad)}% for TRY traits, ${num(d.aoa.hydraulic)}% for hydraulic traits.`;
@@ -161,6 +165,9 @@
     </ul>
     {#if cellData && cellData.aoa.broad < 100}
       <p class="aoa-note">This 10 km cell spans {ofCells(cellData)} of the 1 km map. {aoaShare(cellData.aoa.broad)} of them are inside the area of applicability (AOA) for TRY traits.</p>
+    {/if}
+    {#if cellData?.cv}
+      <p class="cv-note"><span class="cv-chip {cellData.cv.level}">CV quality: {CV_LABEL[cellData.cv.level]}</span> The 12 cross-validation models differ from their average by {cvPct(cellData.cv.emd)} of the trait range here, {CV_RANK[cellData.cv.level]} of land cells.</p>
     {/if}
     {#if full}<p class="full-note">Compare is full (4 of 4). Remove a pin to add another.</p>{/if}
     <div class="actions">
@@ -293,6 +300,11 @@
   .badge { flex: none; font-size: 12px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: #e3f1ea; color: #1f5a3c; font-weight: 500; }
   .badge { display: inline-flex; align-items: center; gap: 4px; }
   .aoa-note { margin: 2px 0 10px; font-size: 13px; line-height: 1.45; color: #8a4600; }
+  .cv-note { margin: 2px 0 10px; font-size: 13px; line-height: 1.45; color: var(--x-text-2); }
+  .cv-chip { display: inline-block; font-size: 12px; line-height: 18px; padding: 0 6px; margin-right: 4px; border-radius: 4px; font-weight: 600; }
+  .cv-chip.low { background: #e3f1ea; color: #1f5a3c; }
+  .cv-chip.moderate { background: #eef1f5; color: #34495e; }
+  .cv-chip.high { background: #fff4dc; color: #8a4600; box-shadow: inset 0 0 0 1px #f0c987; }
   .badge.out { background: #fff4dc; color: #8a4600; box-shadow: inset 0 0 0 1px #f0c987; font-weight: 600; }
   .badge svg { width: 12px; height: 12px; color: #c26a00; }
   .grp-note.warn { color: #8a4600; }

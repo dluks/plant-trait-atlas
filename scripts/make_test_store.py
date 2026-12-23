@@ -45,7 +45,8 @@ def main(out: str) -> None:
     p /= p.sum(-1, keepdims=True)
     hist[R0:R0 + N, C0:C0 + N] = np.round(p * 65535).astype("uint16")
     for name, dtype, value in [("n_cells", "uint8", 100), ("aoa_broad_frac", "uint8", 100),
-                               ("aoa_hyd_frac", "uint8", 40), ("ecoregion", "int32", 80436)]:
+                               ("aoa_hyd_frac", "uint8", 40), ("ecoregion", "int32", 80436),
+                               ("cv_emd", "uint16", 900)]:
         a = g.create_array(name, shape=(H, W), dtype=dtype, fill_value=0, chunks=(64, 64),
                            serializer=sharding((8, 8)), compressors=None, dimension_names=["y", "x"])
         a[R0:R0 + N, C0:C0 + N] = np.full((N, N), value, dtype=dtype)
@@ -55,6 +56,7 @@ def main(out: str) -> None:
             "traits": [{"id": t, "name": t, "units": "u" + t, "hydraulic": t in HYD,
                         "bin_edges_original": e, "bin_edges_transformed": [i / 20 for i in range(21)]}
                        for t, e in zip(TRAITS, edges)],
+            "cv_quality": {"array": "cv_emd", "scale": 100000, "tertiles": [0.008, 0.012]},
             "regions": {"biome": [{"id": 4, "name": "Temperate Broadleaf & Mixed Forests"}],
                         "ecoregion": [{"id": 80436, "name": "Sarmatic mixed forests", "biome": 4}]}}
     (root / "meta.json").write_text(json.dumps(meta))
@@ -79,7 +81,7 @@ def tiles(out: str) -> None:
     root = Path(out) / "tiles"
     root.mkdir(parents=True, exist_ok=True)
     layers = []
-    for lid, color in [("pca", (89, 199, 199)), ("trait_X3106", (33, 145, 140))]:
+    for lid, color in [("pca", (89, 199, 199)), ("trait_X3106", (33, 145, 140)), ("cv", (90, 100, 110))]:
         buf = io.BytesIO()
         Image.new("RGBA", (256, 256), (*color, 255)).save(buf, "WEBP", quality=90)
         with open(root / f"{lid}.pmtiles", "wb") as f:
@@ -94,6 +96,10 @@ def tiles(out: str) -> None:
                      mask="aoa_hydraulic", key="pca_key.png")
     layers[1].update(type="continuous", trait="X3106", units="m", colors=["#440154", "#21918c", "#fde725"],
                      ticks=[{"value": 0, "label": "0.5"}, {"value": 1, "label": "30"}], vmin=0, vmax=1)
+    layers[2].update(type="continuous", title="CV quality: fold disagreement (EMD)", units="fraction of trait range",
+                     mask="cells with a fold-disagreement value; other predicted land gray",
+                     colors=["#00204d", "#7c7b78", "#ffea46"],
+                     ticks=[{"value": 0.004, "label": "0.004"}, {"value": 0.02, "label": "0.02"}], vmin=0.004, vmax=0.02)
     layers.append({"id": "aoa", "type": "categorical", "file": "aoa.pmtiles",
                    "classes": [{"code": 1, "label": "Inside both AOAs", "color": "#cfe8cf"},
                                {"code": 4, "label": "Outside both AOAs", "color": "#4d4d4d"}]})

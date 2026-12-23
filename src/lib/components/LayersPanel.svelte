@@ -16,9 +16,12 @@
     ['pca', 'PCA (PC1 × PC2)'],
     ['raoq', "Rao's Q"],
     ['fdis', 'Functional dispersion (FDis)'],
+    ['cv', 'CV quality (fold disagreement)'],
     ['aoa', 'Area of applicability (AOA)']
   ];
-  const LABEL: Record<string, string> = { raoq: "Rao's Q", fdis: 'Functional dispersion (FDis)' };
+  const LABEL: Record<string, string> = { raoq: "Rao's Q", fdis: 'Functional dispersion (FDis)', cv: 'CV quality: fold disagreement' };
+  // The CV layer appears once the data store carries its tiles (stores built before it have none).
+  const shownDerived = $derived(DERIVED.filter(([id]) => id !== 'cv' || source.preview || tiles.index?.layers.some((l) => l.id === 'cv')));
 
   // A legend hover never outlives a layer switch (the list unmounts without a mouseleave).
   $effect(() => {
@@ -68,14 +71,14 @@
   </div>
   {#if compact}
     <details class="more" bind:open={moreOpen}>
-      <summary>More layers: PCA, diversity, AOA</summary>
-      {#each DERIVED as [id, name] (id)}
+      <summary>More layers: PCA, diversity, CV quality, AOA</summary>
+      {#each shownDerived as [id, name] (id)}
         <label class="radio"><input type="radio" name="layer" value={id} bind:group={view.layer} />{name}</label>
       {/each}
     </details>
   {:else}
     <h3 class="gap">Derived</h3>
-    {#each DERIVED as [id, name] (id)}
+    {#each shownDerived as [id, name] (id)}
       <label class="radio"><input type="radio" name="layer" value={id} bind:group={view.layer} />{name}</label>
     {/each}
   {/if}
@@ -101,8 +104,9 @@
       {/each}
     </ul>
   {:else if legend?.type === 'continuous'}
-    {@const unit = legend.trait ? unitOf(legend.trait) : (legend.units ?? '')}
-    <h3>{legend.trait ? `${TRAITS.find((t) => t.id === legend.trait)?.name ?? legend.trait}, mean` : (legend.title ?? LABEL[view.layer] ?? '')}{unit ? ` (${unit})` : ''}</h3>
+    {@const cv = legend.id === 'cv'}
+    {@const unit = legend.trait ? unitOf(legend.trait) : cv ? '' : (legend.units ?? '')}
+    <h3>{legend.trait ? `${TRAITS.find((t) => t.id === legend.trait)?.name ?? legend.trait}, mean` : cv ? LABEL.cv : (legend.title ?? LABEL[view.layer] ?? '')}{unit ? ` (${unit})` : ''}</h3>
     <div class="ramp" style="background: {gradient(legend.colors)}"></div>
     <div class="ticks">
       {#each legend.ticks as t (t.value)}
@@ -111,6 +115,9 @@
       {/each}
     </div>
     <ul class="legend-list mask"><li><span class="row"><span class="sw gray"></span>{maskNote(legend.mask)}</span></li></ul>
+    {#if cv}
+      <p class="leg-note">How much the 12 cross-validation fold models differ from their average (earth mover's distance, as a fraction of each trait's range, averaged over traits). Lower means the models agree.</p>
+    {/if}
   {:else if legend?.type === 'bivariate'}
     <h3>PCA, bivariate</h3>
     <svg viewBox="0 0 240 110" width="240" class="biv" aria-hidden="true">

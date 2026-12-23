@@ -36,6 +36,7 @@ describe('atlasSource', () => {
     expect(c).not.toBeNull();
     expect(c!.aoa).toEqual({ broad: 100, hydraulic: 40 });
     expect(c!.ecoregion?.name).toBe('Sarmatic mixed forests');
+    expect(c!.cv).toEqual({ emd: 0.009, level: 'moderate' });
     expect(Object.keys(c!.traits)).toHaveLength(37);
     for (const t of Object.values(c!.traits)) {
       expect(t.p).toHaveLength(20);
