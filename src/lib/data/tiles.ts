@@ -47,5 +47,5 @@ export async function loadTiles(base: string): Promise<TilesIndex | null> {
 /** The tile layer behind one of the explorer's map layers, by id. */
 export function tileLayerId(layer: string, trait: string): string | null {
   if (layer === 'trait') return `trait_${trait}`;
-  return ['pca', 'raoq', 'fdis', 'aoa'].includes(layer) ? layer : null;
+  return ['pca', 'raoq', 'fdis', 'cv', 'aoa'].includes(layer) ? layer : null;
 }

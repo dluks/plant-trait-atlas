@@ -12,7 +12,8 @@ import type { CellResult, DataSource, RegionResult, RegionScheme } from './sourc
  *   global.json               mean histograms over all land, for the reference outline
  *   regions/<scheme>/<id>.json mean histograms of one biome or ecoregion (AOA cells only)
  *   cells.zarr/               Zarr v3: hist (y, x, trait, bin) uint16 = p * 65535,
- *                             n_cells, aoa_broad_frac, aoa_hyd_frac (percent), ecoregion
+ *                             n_cells, aoa_broad_frac, aoa_hyd_frac (percent), ecoregion,
+ *                             cv_emd (fold disagreement x meta.cv_quality.scale, 0 none)
  *
  * A click reads one 37 x 20 cell from one 8 x 8 inner chunk of a shard (a few
  * tens of kB) with HTTP range requests.
@@ -27,6 +28,8 @@ interface Meta {
   traits: MetaTrait[];
   grid: GridSpec;
   regions: { ecoregion: { id: number; name: string }[] };
+  /** absent in stores written before the CV quality layer */
+  cv_quality?: { array: string; scale: number; tertiles: [number, number] };
 }
 type Bins = { p: number[] | null; p05?: number[] | null; p95?: number[] | null };
 interface RegionFile {
@@ -88,11 +91,13 @@ export function atlasSource(base: string): DataSource {
       const { row, col } = ix;
       const n = await at('n_cells', row, col);
       if (!n) return null;
-      const [hist, broad, hydraulic, eco] = await Promise.all([
+      const cvq = meta.cv_quality;
+      const [hist, broad, hydraulic, eco, cvRaw] = await Promise.all([
         zarr.get(await array('hist'), [row, col, null, null]),
         at('aoa_broad_frac', row, col),
         at('aoa_hyd_frac', row, col),
-        at('ecoregion', row, col)
+        at('ecoregion', row, col),
+        cvq ? at(cvq.array, row, col) : Promise.resolve(0)
       ]);
       const data = (hist as { data: Uint16Array }).data;
       const traits: Record<string, TraitBins> = {};
@@ -101,6 +106,10 @@ export function atlasSource(base: string): DataSource {
       });
       const result: CellResult = { lon, lat, row, col, aoa: { broad, hydraulic }, nCells: n, traits };
       if (eco && ecoNames.has(eco)) result.ecoregion = { id: String(eco), name: ecoNames.get(eco)! };
+      if (cvq && cvRaw) {
+        const emd = cvRaw / cvq.scale;
+        result.cv = { emd, level: emd <= cvq.tertiles[0] ? 'low' : emd <= cvq.tertiles[1] ? 'moderate' : 'high' };
+      }
       return result;
     },
 

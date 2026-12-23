@@ -9,6 +9,12 @@ export interface CellResult {
   col: number;
   /** percent (0-100) of the cell's 1 km cells inside the broad AOA (TRY traits) and the hydraulic AOA */
   aoa: { broad: number; hydraulic: number };
+  /**
+   * CV quality: the cell's fold disagreement (EMD between the 12 cross-validation fold models
+   * and their average, as a fraction of each trait's range, averaged over traits) and its tertile
+   * among all land cells; absent when the store has no value
+   */
+  cv?: { emd: number; level: 'low' | 'moderate' | 'high' };
   /** number of predicted 1 km cells inside this coarser cell, when the store records it */
   nCells?: number;
   /** the Olson ecoregion covering most of the cell */

@@ -9,7 +9,7 @@ export type Selection =
  * on a region layer (biomes, ecoregions) it selects that region, on any other
  * layer it selects the 1 km cell.
  */
-export type Layer = 'pca' | 'trait' | 'raoq' | 'fdis' | 'aoa' | RegionScheme;
+export type Layer = 'pca' | 'trait' | 'raoq' | 'fdis' | 'cv' | 'aoa' | RegionScheme;
 
 export const isRegionLayer = (l: Layer): l is RegionScheme => l === 'biome' || l === 'ecoregion';
 
@@ -86,7 +86,7 @@ export function fromQuery(query: string, defaults: ViewState): ViewState {
   if (layer?.startsWith('trait:')) {
     v.layer = 'trait';
     v.layerTrait = layer.slice(6);
-  } else if (layer && ['pca', 'raoq', 'fdis', 'aoa', 'biome', 'ecoregion'].includes(layer)) v.layer = layer as Layer;
+  } else if (layer && ['pca', 'raoq', 'fdis', 'cv', 'aoa', 'biome', 'ecoregion'].includes(layer)) v.layer = layer as Layer;
   const sel = q.get('sel');
   v.selection = sel ? decSel(sel) : null;
   v.pins = (q.get('pins') ?? '')
