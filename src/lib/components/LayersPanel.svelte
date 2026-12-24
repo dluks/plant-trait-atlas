@@ -40,6 +40,9 @@
   const gradient = (colors: string[]) => `linear-gradient(to right, ${colors.join(', ')})`;
   const maskNote = (mask?: string) =>
     mask?.startsWith('aoa_hydraulic') ? 'Outside the hydraulic area of applicability' : mask?.startsWith('aoa') ? 'Outside the area of applicability' : 'No value';
+  // Axis names as used in the paper. They take precedence over tiles.json, which is rewritten only when the tiles are rendered.
+  const PC_NAME: Record<number, string> = { 1: 'plant size', 2: 'water-use strategy' };
+  const axisName = (a: { pc: number; name: string }) => PC_NAME[a.pc] ?? a.name.toLowerCase();
   // The bivariate key of the preview, low to high along PC1 (columns) and PC2 (rows from the bottom).
   const BIV = ['#e8e8e8', '#ace4e4', '#5ac8c8', '#dfb0d6', '#a5add3', '#5698b9', '#be64ac', '#8c62aa', '#3b4994'];
 </script>
@@ -120,12 +123,12 @@
     {/if}
   {:else if legend?.type === 'bivariate'}
     <h3>PCA, bivariate</h3>
-    <svg viewBox="0 0 240 110" width="240" class="biv" aria-hidden="true">
+    <svg viewBox="0 -14 240 124" width="240" class="biv" aria-hidden="true">
       <image href="{DATA_URL}/tiles/{legend.key}" x="64" y="8" width="66" height="66" preserveAspectRatio="none" />
       <text x="64" y="88">Low</text><text x="130" y="88" text-anchor="end">High</text>
-      <text x="97" y="104" text-anchor="middle" class="ax">PC{legend.x_axis.pc} ({legend.x_axis.name.toLowerCase()})</text>
+      <text x="97" y="104" text-anchor="middle" class="ax">PC{legend.x_axis.pc} ({axisName(legend.x_axis)})</text>
       <text x="58" y="19" text-anchor="end">High</text><text x="58" y="74" text-anchor="end">Low</text>
-      <text transform="translate(14,41) rotate(-90)" text-anchor="middle" class="ax">PC{legend.y_axis.pc} ({legend.y_axis.name.toLowerCase()})</text>
+      <text transform="translate(9,41) rotate(-90)" text-anchor="middle" class="ax"><tspan x="0">PC{legend.y_axis.pc}</tspan><tspan x="0" dy="13">({axisName(legend.y_axis)})</tspan></text>
     </svg>
     <ul class="legend-list mask"><li><span class="row"><span class="sw gray"></span>{maskNote(legend.mask)}</span></li></ul>
   {:else if legend?.type === 'categorical'}
@@ -135,14 +138,14 @@
     </ul>
   {:else if view.layer === 'pca'}
     <h3>PCA, bivariate</h3>
-    <svg viewBox="0 0 240 110" width="240" class="biv" aria-hidden="true">
+    <svg viewBox="0 -14 240 124" width="240" class="biv" aria-hidden="true">
       {#each [0, 1, 2] as r (r)}
         {#each [0, 1, 2] as c (c)}<rect x={64 + c * 22} y={8 + (2 - r) * 22} width="22" height="22" fill={BIV[r * 3 + c]} />{/each}
       {/each}
       <text x="64" y="88">Low</text><text x="130" y="88" text-anchor="end">High</text>
-      <text x="97" y="104" text-anchor="middle" class="ax">PC1 (plant size)</text>
+      <text x="97" y="104" text-anchor="middle" class="ax">PC1 ({PC_NAME[1]})</text>
       <text x="58" y="19" text-anchor="end">High</text><text x="58" y="74" text-anchor="end">Low</text>
-      <text transform="translate(14,41) rotate(-90)" text-anchor="middle" class="ax">PC2 (cold–dry)</text>
+      <text transform="translate(9,41) rotate(-90)" text-anchor="middle" class="ax"><tspan x="0">PC2</tspan><tspan x="0" dy="13">({PC_NAME[2]})</tspan></text>
     </svg>
     {#if source.preview}<p class="leg-note">The map layer loads with the data; this build shows land only.</p>{/if}
   {:else}
