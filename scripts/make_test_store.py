@@ -92,7 +92,7 @@ def tiles(out: str) -> None:
                         "max_lat_e7": 850000000, "center_zoom": 0, "center_lon_e7": 0, "center_lat_e7": 0}, {})
         layers.append({"id": lid, "file": f"{lid}.pmtiles"})
     Image.new("RGB", (256, 256), (200, 200, 200)).save(root / "pca_key.png")
-    layers[0].update(type="bivariate", x_axis={"pc": 1, "name": "Plant size"}, y_axis={"pc": 2, "name": "Cold-dry tolerance"},
+    layers[0].update(type="bivariate", x_axis={"pc": 1, "name": "Plant size"}, y_axis={"pc": 2, "name": "Water-use strategy"},
                      mask="aoa_hydraulic", key="pca_key.png")
     layers[1].update(type="continuous", trait="X3106", units="m", colors=["#440154", "#21918c", "#fde725"],
                      ticks=[{"value": 0, "label": "0.5"}, {"value": 1, "label": "30"}], vmin=0, vmax=1)
